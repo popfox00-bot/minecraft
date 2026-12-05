@@ -13,7 +13,7 @@ import {
   type Dimension,
 } from '../coords';
 import { ICON_NAMES, iconSvg, type IconName } from '../icons';
-import { newId, slug, STATUSES, VERSIONS, type Category, type Marker, type Status } from '../model';
+import { newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Status } from '../model';
 import { normalizeSeed } from '../seed';
 import type { Store } from '../store';
 import { formatMeasure } from '../map/mapView';
@@ -79,7 +79,7 @@ export function listPanel(host: PanelHost): HTMLElement {
     store.sortedCategories().map((c) => h('option', { value: c.id }, c.name)));
   catSel.value = listState.cat;
   const statusSel = h('select', { 'aria-label': 'Status filter' }, h('option', { value: '' }, 'Any status'),
-    STATUSES.map((s) => h('option', { value: s }, s)));
+    STATUSES.map((s) => h('option', { value: s }, STATUS_LABEL[s])));
   statusSel.value = listState.status;
   const dimSel = h('select', { 'aria-label': 'Dimension filter' },
     h('option', { value: 'current' }, 'This dimension'),
@@ -124,7 +124,7 @@ export function listPanel(host: PanelHost): HTMLElement {
             h('span', { class: 'mitem-main' },
               h('span', { class: 'mitem-name' }, m.name),
               h('span', { class: 'mitem-sub' },
-                `${formatXZ(m.x, m.z)}${m.y != null ? ` · Y ${m.y}` : ''} · ${dimLabel(m.dim)} · ${m.status}`)),
+                `${formatXZ(m.x, m.z)}${m.y != null ? ` · Y ${m.y}` : ''} · ${dimLabel(m.dim)}${variantLabel(m.categoryId, m.variant) ? ` · ${variantLabel(m.categoryId, m.variant)}` : ''} `, h('span', { class: `st-tag st-${m.status}` }, STATUS_LABEL[m.status] ?? m.status))),
             h('span', { class: 'mitem-dist' }, m === refMarker ? 'ref' : Number.isFinite(d) ? `${fmtNum(d, 0)}` : '—')),
         ),
       );
@@ -154,8 +154,18 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
   const x = num(m.x), y = num(m.y, 'optional'), z = num(m.z);
   const dim = h('select', {}, DIMENSIONS.map((d) => h('option', { value: d }, DIM_LABEL[d])));
   dim.value = m.dim;
-  const status = h('select', {}, STATUSES.map((s) => h('option', { value: s }, s)));
+  const status = h('select', {}, STATUSES.map((s) => h('option', { value: s }, STATUS_LABEL[s])));
   status.value = m.status;
+  // (Which kind of the structure: shown for categories that have variants.)
+  const variant = h('select', { 'aria-label': 'Variant' }) as HTMLSelectElement;
+  const variantField = field('Variant', variant);
+  const drawVariants = () => {
+    const opts = VARIANTS[cat.value] ?? [];
+    variant.replaceChildren(h('option', { value: '' }, 'Not sure / any'), ...opts.map(([v, label]) => h('option', { value: v }, label)));
+    variant.value = opts.some(([v]) => v === m.variant) ? m.variant! : '';
+    variantField.hidden = !opts.length;
+  };
+  cat.addEventListener('change', drawVariants); drawVariants();
   const notes = h('textarea', { rows: 3, placeholder: 'Notes' }, m.notes);
   const linked = h('input', { type: 'checkbox', checked: m.showLinked });
   const linkedInfo = h('p', { class: 'hint' });
@@ -184,6 +194,7 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
       x: xv, y: yv, z: zv,
       dim: dim.value as Dimension,
       status: status.value as Status,
+      variant: (VARIANTS[cat.value] ?? []).length && variant.value ? variant.value : undefined,
       notes: notes.value,
       showLinked: linked.checked,
     });
@@ -194,6 +205,7 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
   const form = h('form', { class: 'mform', onsubmit: save },
     field('Name', name),
     field('Category', cat),
+    variantField,
     h('div', { class: 'row3' }, field('X', x), field('Y', y), field('Z', z)),
     h('div', { class: 'row2' }, field('Dimension', dim), field('Status', status)),
     field('Notes', notes),

@@ -14,7 +14,7 @@ describe('store', () => {
     const s = new Store();
     await s.load();
     expect(s.markers.map((m) => m.name).sort()).toEqual(['Dungeon A', 'Dungeon B']);
-    expect(s.categories).toHaveLength(16);
+    expect(s.categories).toHaveLength(22);
     expect(s.settings.measure).not.toBeNull();
     _resetDbForTests();
     const again = new Store();
@@ -44,5 +44,19 @@ describe('store', () => {
   it('rejects bad files', () => {
     expect(() => validateExport({})).toThrow();
     expect(() => validateExport({ format: 'worldatlas', version: 1, settings: { seed: 'x' }, markers: [], categories: [] })).toThrow(/seed/);
+  });
+});
+
+describe('statuses and variants', () => {
+  it('Fresh and Looted are statuses; each structure category lists its variants (End City with or without a ship…)', async () => {
+    const { STATUSES, STATUS_LABEL, VARIANTS, variantLabel, defaultCategories } = await import('../src/model');
+    expect(STATUSES).toEqual(['planned', 'fresh', 'found', 'looted', 'built']);
+    expect(STATUS_LABEL.fresh).toMatch(/untouched/);
+    expect(VARIANTS['end-city'].map(([v]) => v)).toEqual(['plain', 'ship']);
+    expect(variantLabel('end-city', 'ship')).toBe('End City with ship');
+    expect(variantLabel('end-city', 'nope')).toBe('');
+    // (Every category with variants exists as a default category.)
+    const ids = new Set(defaultCategories().map((c) => c.id));
+    for (const id of Object.keys(VARIANTS)) expect(ids.has(id), id).toBe(true);
   });
 });

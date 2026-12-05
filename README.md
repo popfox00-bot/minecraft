@@ -215,6 +215,14 @@ In every dimension:
   The status card says which kind it was learned from.
 - **Current location:** type your X and Z (or use the map centre) per dimension, and the list sorts by nearest to
   you instead of the map centre (`structHere`).
+- **Variants and statuses:** a marker of a structure category has a **Variant** (End City or End City with ship; a
+  bastion's bridge, hoglin stables, housing units or treasure room; a village's biome or abandoned; desert pyramid, jungle
+  temple, witch hut, igloo or igloo with basement; shipwreck, ruined portal, ocean ruins and mineshaft kinds…), and the
+  statuses are Planned, **Fresh (untouched)**, Found, **Looted** and Built. Shipwreck, Ruined Portal, Ocean Ruins, Trail
+  Ruins, Mineshaft and Buried Treasure are new categories (added to existing worlds once). Hovering a marker shows its
+  name, variant and a clear colour-coded status tag; the marker list shows the tag too.
+- **Colours by dimension:** the accent follows the dimension picked: green in the Overworld, red in the Nether, purple
+  in the End (light and dark).
 - **The End's middle:** nothing is suggested inside the square from −1,000 to 1,000 on both axes (the main island and
   the void around it), corners included.
 
