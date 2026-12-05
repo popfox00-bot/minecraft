@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { KINDS, KINDS_BY_DIM, kindForDim, structureState, suggestions } from '../src/structures/endCities';
-import { candidate, seedVariants, spawnBox, VILLAGE_CFGS } from '../src/structures/bedrock';
+import { candidate, seedVariants, spawnBox, VILLAGE_CFGS, OUTPOST_CFGS } from '../src/structures/bedrock';
 import type { Marker } from '../src/model';
 
 const SEED = '-2829401596156382806';
@@ -56,5 +56,42 @@ describe('Overworld structure kinds', () => {
     expect(1 in b).toBe(false); // plains: none
     expect(24 in KINDS.monument.biomes!).toBe(true); // deep ocean
     expect(0 in KINDS.monument.biomes!).toBe(false); // shallow ocean
+  });
+});
+
+describe('Learning from spots found empty, across kinds, and the End middle', () => {
+  const v = seedVariants(SEED);
+  it('a spot found empty where a formula puts a village rules that formula out (and takes it off the list)', async () => {
+    const { learnedFormula } = await import('../src/structures/endCities');
+    const cfg = VILLAGE_CFGS[0];
+    const p = candidate(cfg, v[0].seed32, 0, 0);
+    const misses = [{ id: 'm1', kind: 'village' as const, x: p.x, z: p.z, at: '' }];
+    const st = structureState(KINDS.village, SEED, [], true, misses);
+    expect(st.assessment.ruledOut).toBeGreaterThanOrEqual(1);
+    expect(st.pinVariant?.id).not.toBe('low32');
+    const listed = suggestions(st, { x: p.x, z: p.z }, 20);
+    expect(listed.some((sg) => Math.hypot(sg.x - p.x, sg.z - p.z) < 40)).toBe(false);
+    expect(learnedFormula(SEED, [], misses)).toBeNull();
+  });
+  it('outposts: a spot found empty only comes off the list (a region can be empty anyway)', () => {
+    const cfg = OUTPOST_CFGS[0];
+    const p = candidate(cfg, v[0].seed32, 0, 0);
+    const st = structureState(KINDS.outpost, SEED, [], true, [{ id: 'm', kind: 'outpost', x: p.x, z: p.z, at: '' }]);
+    expect(st.assessment.ruledOut ?? 0).toBe(0);
+  });
+  it('a formula settled by villages is used for the other kinds', async () => {
+    const { learnedFormula } = await import('../src/structures/endCities');
+    const cfg = VILLAGE_CFGS[1];
+    const finds = [[0, 0], [1, -2], [-3, 2], [2, 2], [-1, -1]].map(([rx, rz], i) => { const q = candidate(cfg, v[1].seed32, rx, rz); return mk(`v${i}`, 'village', q.x + 3, q.z - 2); });
+    const L = learnedFormula(SEED, finds, [], KINDS.temple);
+    expect(L?.variant.id).toBe('high32'); expect(L?.from.id).toBe('village');
+    const st = structureState(KINDS.temple, SEED, finds, true);
+    expect(st.learned?.variant.id).toBe('high32'); expect(st.pinVariant?.id).toBe('high32');
+  });
+  it('the End: nothing suggested inside the 1,000 × 1,000 middle square (corners included)', async () => {
+    const st = structureState(KINDS.end, SEED, [], true);
+    const sg = suggestions(st, { x: 0, z: 0 }, 30, 16);
+    expect(sg.length).toBeGreaterThan(0);
+    for (const s of sg) expect(Math.abs(s.x) >= 1000 || Math.abs(s.z) >= 1000).toBe(true);
   });
 });

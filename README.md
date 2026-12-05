@@ -200,6 +200,23 @@ On the Overworld tab the panel has **Villages**, **Outposts**, **Monuments**, **
 - **Biomes** (Overworld biome ids, generous so a real spot isn't ruled out): villages in plains, sunflower plains, meadow, desert, savanna (and plateau), taiga, snowy plains and snowy taiga; outposts there and in grove, snowy slopes, cherry grove and the peaks; monuments in deep oceans; mansions in dark forest and pale garden; temples: desert → desert pyramid, jungle and bamboo jungle → jungle temple, swamp and mangrove swamp → witch hut, snowy plains, snowy taiga and snowy slopes → igloo. Pins and suggestions show only where the biome allows it (a temple's kind from its biome).
 - **Categories:** Village, Pillager Outpost, Monument, Mansion and Temple (Pillager Outpost and Temple are added to existing worlds once).
 
+In every dimension:
+
+- **Not found:** each suggestion has **Not found** beside **+ Marker**. A spot checked and found empty comes off the list
+  (a search box's whole region, or that exact spot) and moves to **Checked · not found**, greyed, filterable (this
+  kind, or every kind in the dimension), each with **Undo**. Where every region gets a structure if the biome allows it
+  (villages, monuments, mansions, temples, the Nether), it is also evidence: a seed formula that puts one there is
+  ruled out (the status card says how many). Outposts and End Cities only come off the list (a region can be empty
+  anyway). Kept in Settings (`structMisses`), per world.
+- **One seed formula for every structure:** how the 64-bit seed becomes Bedrock's 32-bit one is the same for all of
+  them, so once one kind settles it (its finds give at most a 1 in 20 chance of coincidence), the others use it too:
+  only their grid is left to match, their confidence counts one formula instead of three, and unverified pins use it.
+  The status card says which kind it was learned from.
+- **Current location:** type your X and Z (or use the map centre) per dimension, and the list sorts by nearest to
+  you instead of the map centre (`structHere`).
+- **The End's middle:** nothing is suggested inside the square from −1,000 to 1,000 on both axes (the main island and
+  the void around it), corners included.
+
 ## How biome tiles work
 
 - Leaflet zoom 0 = 1 px per block. Each tile is 256 px.

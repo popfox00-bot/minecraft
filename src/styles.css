@@ -301,3 +301,14 @@ button.danger { color: var(--danger); }
 }
 .dim-note[hidden] { display: none; }
 @media (min-width: 760px) { .dim-note { top: 64px; } }
+
+/* Structure suggestions: Not found beside + Marker; your location; the checked spots, greyed. */
+.hit-btns { display: flex; gap: 4px; flex: none; }
+button.small.ghost { background: transparent; border: 1px solid var(--line); }
+.struct-here-row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.struct-here-row input { width: 7.5em; font-size: 16px; }
+.struct-missed-box { margin-top: 10px; }
+.struct-missed-box summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.struct-missed-box select { margin: 4px 0 6px; font-size: 16px; }
+.struct-missed li.missed { opacity: .55; }
+.struct-missed .miss-mark { background: var(--line); color: var(--fg, inherit); }

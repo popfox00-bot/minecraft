@@ -6,7 +6,7 @@
 import { h, fmtNum } from '../dom';
 import { netherToOverworld } from '../coords';
 import type { Assessment } from '../structures/bedrock';
-import { KINDS_BY_DIM, TYPE_LABEL, structureFinds, suggestions, type EndCityState, type StructureKind, type Suggestion } from '../structures/endCities';
+import { KINDS, KINDS_BY_DIM, TYPE_LABEL, structureFinds, suggestions, type EndCityState, type StructMiss, type StructureKind, type Suggestion } from '../structures/endCities';
 import { DIM_LABEL } from '../coords';
 import type { Store } from '../store';
 import type { Marker } from '../model';
@@ -14,7 +14,14 @@ import type { Marker } from '../model';
 export interface StructuresHost {
   store: Store;
   state(): EndCityState;
-  origin(): { x: number; z: number; label: string };
+  origin(): { x: number; z: number; label: string; here?: boolean };
+  /** the map centre (block) */
+  centre(): { x: number; z: number };
+  /** a suggested spot checked and found empty / put back */
+  markMissed(s: Suggestion): void;
+  unmarkMissed(id: string): void;
+  /** your location in this kind's dimension (null: none, sort by the map centre) */
+  setHere(here: { x: number; z: number } | null): void;
   flyTo(x: number, z: number): void;
   addPlanned(s: Suggestion): void;
   editMarker(m: Marker): void;
@@ -85,6 +92,8 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
     card.append(h('p', { class: 'error' },
       `${a.outsideGrid.length} find(s) lie outside every possible spawn box. The grid itself may be wrong for Bedrock — treat all suggestions with caution.`));
   }
+  if (st.learned) card.append(h('p', { class: 'hint' }, `Seed formula learned from your ${st.learned.from.tab.toLowerCase()}: ${st.learned.variant.label}. It's the same for every structure, so only the grid is left to match here.`));
+  if (a.ruledOut) card.append(h('p', { class: 'hint' }, `${a.ruledOut} seed formula${a.ruledOut === 1 ? '' : 's'} ruled out by spots you checked and found empty.`));
   if (st.unverified) card.append(h('p', { class: 'hint' }, `Unverified predictions are on: pins use the low-32-bit formula${kind.cfgs && kind.cfgs.length > 1 ? ` and the first grid (${cfg.label})` : ''} and have matched nothing yet.`));
 
   // ---- finds ----
@@ -128,7 +137,9 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
         h('span', { class: 'mitem-main' },
           h('span', { class: 'mitem-name' }, `${sg.x}, ${sg.z}`),
           h('span', { class: 'mitem-sub' }, `${what} · ${fmtNum(sg.dist, 0)} blocks`, extra))),
-      h('button', { class: 'small', title: `Add a planned ${kind.noun} marker here`, onclick: () => host.addPlanned(sg) }, '+ Marker')));
+      h('span', { class: 'hit-btns' },
+        h('button', { class: 'small', title: `Add a planned ${kind.noun} marker here`, onclick: () => host.addPlanned(sg) }, '+ Marker'),
+        h('button', { class: 'small ghost', title: kind.strictMisses ? 'Checked: nothing here. Rules out the formulas that put one here, and takes it off the list' : 'Checked: nothing here. Takes it off the list', onclick: () => host.markMissed(sg) }, 'Not found'))));
   }); };
   if (!kind.biomes) fill(raw.slice(0, want));
   else {
@@ -151,8 +162,10 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
     isNether && st.pinVariant && h('p', { class: 'legend-types' },
       h('span', { class: 'swatch', style: 'background:var(--bastion)' }), 'Bastion ',
       h('span', { class: 'swatch', style: 'background:var(--fortress)' }), 'Fortress'),
+    hereBox(host, kind, o),
     h('h3', {}, `Nearest to ${o.label}`),
     list,
+    missedBox(host, kind, o),
     isNether
       ? h('p', { class: 'hint' }, 'A pin is where the structure starts; bastions and fortresses spread 50–100+ blocks from it.')
       : kind.id === 'end' ? h('p', { class: 'hint' }, 'A pin is where a city could start; whether there\'s an island under it isn\'t known here (the End terrain doesn\'t match Bedrock).')
@@ -166,4 +179,50 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
     toggle(isNether ? 'Predicted bastions & fortresses' : kind.id === 'end' ? 'Predicted cities' : `Predicted ${kind.tab.toLowerCase()}`, 'structPins'),
     toggle('Show unverified predictions', 'structUnverified'),
   );
+}
+
+/** Your location (this dimension): the lists sort by nearest to it; or the map centre. */
+function hereBox(host: StructuresHost, kind: StructureKind, o: { x: number; z: number; here?: boolean }): HTMLElement {
+  const x = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'X', 'aria-label': 'Your X', value: o.here ? String(o.x) : '' }) as HTMLInputElement;
+  const z = h('input', { type: 'number', inputmode: 'numeric', placeholder: 'Z', 'aria-label': 'Your Z', value: o.here ? String(o.z) : '' }) as HTMLInputElement;
+  const set = () => { const xv = Number(x.value); const zv = Number(z.value); if (x.value.trim() === '' || z.value.trim() === '' || !Number.isFinite(xv) || !Number.isFinite(zv)) return; host.setHere({ x: Math.round(xv), z: Math.round(zv) }); };
+  for (const i of [x, z]) i.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') set(); });
+  return h('div', { class: 'struct-here' },
+    h('h3', {}, `Current location (${DIM_LABEL[kind.dim]})`),
+    h('p', { class: 'hint' }, o.here ? 'The list below is sorted by nearest to here.' : 'Type your coordinates (F3 or Show Coordinates) to sort the list by nearest to you; until then it uses the map centre.'),
+    h('div', { class: 'struct-here-row' }, x, z,
+      h('button', { class: 'small', onclick: set }, 'Set'),
+      h('button', { class: 'small ghost', title: 'Use the map centre as your location', onclick: () => { const c = host.centre(); host.setHere({ x: c.x, z: c.z }); } }, 'Map centre'),
+      o.here ? h('button', { class: 'small ghost', onclick: () => host.setHere(null) }, 'Clear') : null));
+}
+
+/** Spots checked and found empty: greyed, filterable (this kind or all), each to put back or fly to. */
+function missedBox(host: StructuresHost, kind: StructureKind, o: { x: number; z: number }): HTMLElement | null {
+  const all = (host.store.settings.structMisses ?? []) as StructMiss[];
+  const inDim = all.filter((m) => KINDS[m.kind as keyof typeof KINDS]?.dim === kind.dim);
+  if (!inDim.length) return null;
+  const list = h('ul', { class: 'hits struct-missed' });
+  let which: 'kind' | 'all' = 'kind';
+  const draw = () => {
+    const shown = (which === 'kind' ? inDim.filter((m) => m.kind === kind.id) : inDim).map((m) => ({ m, d: Math.hypot(m.x - o.x, m.z - o.z) })).sort((a, b) => a.d - b.d);
+    list.innerHTML = '';
+    if (!shown.length) list.append(h('li', { class: 'hint' }, 'None of this kind.'));
+    for (const { m, d } of shown) {
+      const k = KINDS[m.kind as keyof typeof KINDS];
+      list.append(h('li', { class: 'missed' },
+        h('button', { class: 'mitem', onclick: () => host.flyTo(m.x, m.z) },
+          h('span', { class: 'hit-num miss-mark' }, '✗'),
+          h('span', { class: 'mitem-main' }, h('span', { class: 'mitem-name' }, `${m.x}, ${m.z}`),
+            h('span', { class: 'mitem-sub' }, `${k ? k.noun : m.kind} not found · ${fmtNum(d, 0)} blocks · ${new Date(m.at).toLocaleDateString()}`))),
+        h('button', { class: 'small ghost', title: 'Put it back on the list', onclick: () => host.unmarkMissed(m.id) }, 'Undo')));
+    }
+  };
+  const filter = h('select', { 'aria-label': 'Show', onchange: (e: Event) => { which = (e.target as HTMLSelectElement).value as 'kind' | 'all'; draw(); } },
+    h('option', { value: 'kind' }, `${kind.tab} only`), h('option', { value: 'all' }, `Every kind (${DIM_LABEL[kind.dim]})`));
+  draw();
+  const mine = inDim.filter((m) => m.kind === kind.id).length;
+  return h('details', { class: 'struct-missed-box' },
+    h('summary', {}, `Checked · not found (${mine}${inDim.length > mine ? ` of ${inDim.length}` : ''})`),
+    h('p', { class: 'hint' }, kind.strictMisses ? 'Each one rules out the seed formulas that put a structure there.' : 'These are off the list; they don\'t rule a formula out (a region can be empty anyway).'),
+    filter, list);
 }
