@@ -13,7 +13,7 @@ import { clearTileCache } from './map/tileCache';
 import { h } from './dom';
 import { chunkOf, parseCoords, toOtherDimension, DIMENSIONS, DIM_LABEL, type Dimension } from './coords';
 import { prettyBiome, BIOMES_BY_DIM, biomesMatchBedrock } from './biomes';
-import type { Marker } from './model';
+import { categoryInDim, type Marker } from './model';
 import {
   blankMarker,
   catDot,
@@ -204,13 +204,15 @@ async function main() {
     legend.innerHTML = '';
     legend.classList.toggle('open', legendOpen);
     const head = h('button', { class: 'legend-head', 'aria-expanded': String(legendOpen), onclick: () => { legendOpen = !legendOpen; renderLegend(); } },
-      h('span', { class: 'legend-dots' }, store.sortedCategories().slice(0, 6).map((c) => h('i', { style: `background:${c.color};opacity:${c.visible ? 1 : 0.25}` }))),
+      h('span', { class: 'legend-dots' }, store.sortedCategories().filter((c) => categoryInDim(c.id, store.settings.dim)).slice(0, 6).map((c) => h('i', { style: `background:${c.color};opacity:${c.visible ? 1 : 0.25}` }))),
       'Legend');
     legend.append(head);
     if (legendOpen) {
       const list = h('ul', {});
+      // (This dimension's categories, and any other with markers here.)
       for (const c of store.sortedCategories()) {
         const n = store.markers.filter((m) => m.categoryId === c.id && m.dim === store.settings.dim).length;
+        if (!n && !categoryInDim(c.id, store.settings.dim)) continue;
         list.append(h('li', {},
           h('button', { class: 'legend-item' + (c.visible ? '' : ' off'), 'aria-pressed': String(c.visible),
             onclick: () => store.saveCategory({ ...c, visible: !c.visible }) },

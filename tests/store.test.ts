@@ -60,3 +60,15 @@ describe('statuses and variants', () => {
     for (const id of Object.keys(VARIANTS)) expect(ids.has(id), id).toBe(true);
   });
 });
+
+describe('categories by dimension', () => {
+  it('the category lists show what can be in each dimension; your own categories show in all', async () => {
+    const { categoryInDim, defaultCategories } = await import('../src/model');
+    const inDim = (d: 'overworld' | 'nether' | 'end') => defaultCategories().filter((c) => categoryInDim(c.id, d)).map((c) => c.id);
+    expect(inDim('end')).toEqual(['base', 'portal', 'farm', 'point-of-interest', 'end-city']);
+    expect(inDim('nether')).toEqual(expect.arrayContaining(['bastion', 'nether-fortress', 'ruined-portal', 'spawner', 'base']));
+    expect(inDim('nether')).not.toContain('village');
+    expect(inDim('overworld')).not.toContain('end-city'); expect(inDim('overworld')).not.toContain('bastion');
+    expect(categoryInDim('my-own-thing', 'end')).toBe(true);
+  });
+});
