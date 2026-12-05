@@ -13,7 +13,7 @@ import {
   type Dimension,
 } from '../coords';
 import { ICON_NAMES, iconSvg, type IconName } from '../icons';
-import { newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Status } from '../model';
+import { categoryInDim, newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Status } from '../model';
 import { normalizeSeed } from '../seed';
 import type { Store } from '../store';
 import { formatMeasure } from '../map/mapView';
@@ -75,9 +75,15 @@ export function listPanel(host: PanelHost): HTMLElement {
   rebuildRef();
 
   const search = h('input', { type: 'search', placeholder: 'Search markers…', value: listState.q, 'aria-label': 'Search markers' });
-  const catSel = h('select', { 'aria-label': 'Category filter' }, h('option', { value: '' }, 'All categories'),
-    store.sortedCategories().map((c) => h('option', { value: c.id }, c.name)));
-  catSel.value = listState.cat;
+  const catSel = h('select', { 'aria-label': 'Category filter' }) as HTMLSelectElement;
+  // (The categories for the dimension filtered to; every one for All dimensions.)
+  const drawCatSel = (d: string) => {
+    const was = catSel.value || listState.cat;
+    const list = store.sortedCategories().filter((c) => d === 'all' || categoryInDim(c.id, d as Dimension));
+    catSel.replaceChildren(h('option', { value: '' }, 'All categories'), ...list.map((c) => h('option', { value: c.id }, c.name)));
+    catSel.value = list.some((c) => c.id === was) ? was : '';
+  };
+  drawCatSel(listState.dim === 'current' ? store.settings.dim : listState.dim);
   const statusSel = h('select', { 'aria-label': 'Status filter' }, h('option', { value: '' }, 'Any status'),
     STATUSES.map((s) => h('option', { value: s }, STATUS_LABEL[s])));
   statusSel.value = listState.status;
@@ -92,6 +98,7 @@ export function listPanel(host: PanelHost): HTMLElement {
     listState.cat = catSel.value;
     listState.status = statusSel.value;
     listState.dim = dimSel.value;
+    drawCatSel(listState.dim === 'current' ? store.settings.dim : listState.dim);
     listState.ref = refSel.value;
     const dimFilter = listState.dim === 'current' ? store.settings.dim : listState.dim;
     const refMarker = listState.ref === '@center' ? undefined : store.marker(listState.ref) ?? store.referenceMarker();
@@ -148,12 +155,20 @@ export function listPanel(host: PanelHost): HTMLElement {
 export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElement {
   const { store } = host;
   const name = h('input', { value: m.name, required: true, placeholder: 'Name', autocomplete: 'off' });
-  const cat = h('select', {}, store.sortedCategories().map((c) => h('option', { value: c.id }, c.name)));
-  cat.value = m.categoryId;
+  // (Only the categories that belong in the marker's dimension; its own category kept if it's from another.)
+  const cat = h('select', {}) as HTMLSelectElement;
+  const drawCats = (d: Dimension) => {
+    const was = cat.value || m.categoryId;
+    const list = store.sortedCategories().filter((c) => categoryInDim(c.id, d) || c.id === m.categoryId);
+    cat.replaceChildren(...list.map((c) => h('option', { value: c.id }, c.name)));
+    cat.value = list.some((c) => c.id === was) && categoryInDim(was, d) ? was : (list.find((c) => categoryInDim(c.id, d))?.id ?? list[0]?.id ?? '');
+  };
+  drawCats(m.dim);
   const num = (v: number | null, ph = '') => h('input', { type: 'text', inputMode: 'numeric', value: v == null ? '' : String(v), placeholder: ph });
   const x = num(m.x), y = num(m.y, 'optional'), z = num(m.z);
   const dim = h('select', {}, DIMENSIONS.map((d) => h('option', { value: d }, DIM_LABEL[d])));
   dim.value = m.dim;
+  dim.addEventListener('change', () => { drawCats(dim.value as Dimension); cat.dispatchEvent(new Event('change')); });
   const status = h('select', {}, STATUSES.map((s) => h('option', { value: s }, STATUS_LABEL[s])));
   status.value = m.status;
   // (Which kind of the structure: shown for categories that have variants.)
@@ -232,7 +247,7 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
 }
 
 export function blankMarker(host: PanelHost, x: number, z: number, dim: Dimension): Marker {
-  const ref = host.store.sortedCategories()[0];
+  const ref = host.store.sortedCategories().find((c) => categoryInDim(c.id, dim)) ?? host.store.sortedCategories()[0];
   return {
     id: newId(), name: '', categoryId: ref?.id ?? 'point-of-interest', x, y: null, z, dim,
     notes: '', status: 'planned', createdAt: new Date().toISOString(), showLinked: false,

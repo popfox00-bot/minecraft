@@ -29,6 +29,22 @@ export const VARIANTS: Record<string, [string, string][]> = {
   mineshaft: [['normal', 'Mineshaft'], ['badlands', 'Badlands (mesa) mineshaft']],
   'buried-treasure': [['plain', 'Buried treasure']],
 };
+/**
+ * Which dimensions each built-in category belongs in (where that thing can be): the category lists show only those
+ * for the dimension at hand. Categories you make yourself (and Base, Portal, Farm, Point of Interest) are in all three.
+ */
+export const CATEGORY_DIMS: Record<string, Dimension[]> = {
+  spawner: ['overworld', 'nether'],
+  village: ['overworld'], 'trial-chamber': ['overworld'], 'ancient-city': ['overworld'], stronghold: ['overworld'],
+  monument: ['overworld'], mansion: ['overworld'], 'pillager-outpost': ['overworld'], temple: ['overworld'],
+  shipwreck: ['overworld'], 'ocean-ruins': ['overworld'], 'trail-ruins': ['overworld'], mineshaft: ['overworld'], 'buried-treasure': ['overworld'],
+  'ruined-portal': ['overworld', 'nether'],
+  bastion: ['nether'], 'nether-fortress': ['nether'],
+  'end-city': ['end'],
+};
+/** Whether a category belongs in a dimension. */
+export const categoryInDim = (categoryId: string, dim: Dimension) => !CATEGORY_DIMS[categoryId] || CATEGORY_DIMS[categoryId].includes(dim);
+
 /** A marker's variant shown (or ''). */
 export const variantLabel = (categoryId: string, variant?: string) => (variant && VARIANTS[categoryId]?.find(([v]) => v === variant)?.[1]) || '';
 

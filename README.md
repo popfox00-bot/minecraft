@@ -225,6 +225,10 @@ In every dimension:
   statuses are Planned, **Fresh (untouched)**, Found, **Looted** and Built. Shipwreck, Ruined Portal, Ocean Ruins, Trail
   Ruins, Mineshaft and Buried Treasure are new categories (added to existing worlds once). Hovering a marker shows its
   name, variant and a clear colour-coded status tag; the marker list shows the tag too.
+- **Categories by dimension:** the marker form, the marker list's category filter and the legend list only the
+  categories that can be in the dimension (End: End City plus Base, Portal, Farm, Point of Interest; Nether: bastions,
+  fortresses, ruined portals, spawners…; Overworld: the rest). Your own categories show in all three; a marker keeps its
+  category even if it's from another dimension.
 - **Colours by dimension:** the accent follows the dimension picked: green in the Overworld, red in the Nether, purple
   in the End (light and dark).
 - **The End's middle:** nothing is suggested inside the square from −1,000 to 1,000 on both axes (the main island and
