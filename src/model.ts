@@ -66,6 +66,10 @@ export interface Settings {
   structUnverified: boolean;
   /** shade Bedrock slime chunks on the Overworld map */
   slimeChunks: boolean;
+  /** suggested structure spots checked and found empty (evidence against a formula; off the list) */
+  structMisses: { id: string; kind: string; x: number; z: number; at: string }[];
+  /** where you are, per dimension: the structure lists sort by nearest to it (else the map centre) */
+  structHere: Partial<Record<Dimension, { x: number; z: number }>>;
 }
 
 export const DEFAULT_SEED = '-2829401596156382806';
@@ -85,6 +89,8 @@ export const DEFAULT_SETTINGS: Settings = {
   structPins: true,
   structUnverified: false,
   slimeChunks: false,
+  structMisses: [],
+  structHere: {},
 };
 
 /** cubiomes MCVersion values for the 1.18+ (noise-based, Bedrock-parity) generators. */

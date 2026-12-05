@@ -200,6 +200,8 @@ export interface VariantResult {
   variant: SeedVariant;
   checks: FindCheck[];
   matches: number;
+  /** spots checked and found empty where this formula predicts a structure */
+  against: number;
 }
 
 export function checkFind(cfg: PlacementConfig, seed32: number, f: Find): FindCheck {
@@ -223,13 +225,15 @@ export function checkFind(cfg: PlacementConfig, seed32: number, f: Find): FindCh
   return { id: f.id, x: f.x, z: f.z, type: f.type, predicted: best, dist, match: dist <= tol && typeOk, inGrid };
 }
 
-export function verify(cfg: PlacementConfig, seed: string, finds: Find[]): VariantResult[] {
-  return seedVariants(seed)
+export function verify(cfg: PlacementConfig, seed: string, finds: Find[], variants = seedVariants(seed), misses: Find[] = []): VariantResult[] {
+  return variants
     .map((variant) => {
       const checks = finds.map((f) => checkFind(cfg, variant.seed32, f));
-      return { variant, checks, matches: checks.filter((c) => c.match).length };
+      // (A spot checked and found empty, where this formula puts a structure: against it.)
+      const against = misses.filter((m) => { const c = checkFind(cfg, variant.seed32, { ...m, type: undefined }); return c.dist <= cfg.tolerance; }).length;
+      return { variant, checks, matches: checks.filter((c) => c.match).length, against };
     })
-    .sort((a, b) => b.matches - a.matches);
+    .sort((a, b) => b.matches - a.matches || a.against - b.against);
 }
 
 export type Confidence = 'none' | 'possible' | 'likely' | 'confirmed' | 'mismatch';
@@ -266,6 +270,10 @@ export interface Assessment {
   /** every find sits in the predicted grid boxes */
   gridOk: boolean;
   outsideGrid: FindCheck[];
+  /** seed formulas ruled out by spots found empty */
+  ruledOut?: number;
+  /** (no finds yet) the formulas still in play */
+  left?: SeedVariant[];
 }
 
 /**
@@ -273,21 +281,35 @@ export interface Assessment {
  * find. Confidence comes from how unlikely that is by chance:
  * possible > 1 in 20, likely > 1 in 1000, confirmed below that.
  */
-export function assess(cfg: PlacementConfig, seed: string, finds: Find[]): Assessment {
-  const results = verify(cfg, seed, finds);
+export interface AssessOptions {
+  /** the seed formulas still in play (one, once another structure kind has settled it) */
+  variants?: SeedVariant[];
+  /** spots checked and found empty */
+  misses?: Find[];
+  /** whether an empty spot rules a formula out (every region gets one where the biome allows), or only counts */
+  strictMisses?: boolean;
+}
+
+export function assess(cfg: PlacementConfig, seed: string, finds: Find[], opts: AssessOptions = {}): Assessment {
+  const strict = opts.strictMisses ?? false;
+  const all = verify(cfg, seed, finds, opts.variants ?? seedVariants(seed), opts.misses ?? []);
+  // (Ruled out by a spot found empty: not in play at all.)
+  const results = strict ? all.filter((r) => r.against === 0) : all;
+  if (!results.length) return { finds: finds.length, best: all[0] ?? null, confidence: finds.length ? 'mismatch' : 'none', coincidence: 1, gridOk: true, outsideGrid: [], ruledOut: all.length };
   const gridChecks = results[0]?.checks ?? [];
   const outsideGrid = gridChecks.filter((c) => !c.inGrid);
-  if (!finds.length) return { finds: 0, best: null, confidence: 'none', coincidence: 1, gridOk: true, outsideGrid: [] };
+  const ruledOut = all.length - results.length;
+  if (!finds.length) return { finds: 0, best: null, confidence: 'none', coincidence: 1, gridOk: true, outsideGrid: [], ruledOut, left: results.map((r) => r.variant) };
   const perfect = results.filter((r) => r.matches === finds.length);
   if (!perfect.length) {
-    return { finds: finds.length, best: results[0], confidence: 'mismatch', coincidence: 1, gridOk: !outsideGrid.length, outsideGrid };
+    return { finds: finds.length, best: results[0], confidence: 'mismatch', coincidence: 1, gridOk: !outsideGrid.length, outsideGrid, ruledOut };
   }
   // per find: landing within tolerance by luck, times guessing its type by luck
   const pDist = chanceMatch(cfg);
   const perFind = finds.map((f) => pDist * (cfg.typeProb && f.type ? cfg.typeProb[f.type] ?? 1 : 1));
   const coincidence = Math.min(1, results.length * perFind.reduce((a, b) => a * b, 1));
   const confidence: Confidence = coincidence > 1 / 20 ? 'possible' : coincidence > 1 / 1000 ? 'likely' : 'confirmed';
-  return { finds: finds.length, best: perfect[0], confidence, coincidence, gridOk: !outsideGrid.length, outsideGrid };
+  return { finds: finds.length, best: perfect[0], confidence, coincidence, gridOk: !outsideGrid.length, outsideGrid, ruledOut };
 }
 
 /** Regions (rx, rz) whose spawn box intersects a block-space rectangle. */
@@ -299,8 +321,11 @@ export function regionsIn(cfg: PlacementConfig, x0: number, z0: number, x1: numb
   return out;
 }
 
-/** End Cities never generate on or near the main island (there is no land there). */
+/** End Cities never generate on or near the main island: nothing inside the 1,000 × 1,000-block square round 0, 0
+ * (from −1,000 to 1,000 on both axes; the void and the main island). */
 export const END_INNER_RADIUS = 1000;
+/** Whether a point is inside the End's empty middle square. */
+export const inEndMiddle = (x: number, z: number, half = END_INNER_RADIUS) => Math.abs(x) < half && Math.abs(z) < half;
 
 // ---- Overworld structures -------------------------------------------------------
 //

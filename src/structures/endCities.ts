@@ -7,6 +7,7 @@ import type { Marker } from '../model';
 import {
   END_CITY,
   END_INNER_RADIUS,
+  inEndMiddle,
   NETHER_COMPLEX,
   VILLAGE_CFGS,
   OUTPOST_CFGS,
@@ -54,6 +55,22 @@ export interface StructureKind {
   innerRadius: number;
   /** where to put the marker for best matching */
   markHint: string;
+  /**
+   * Whether a spot checked and found empty rules a formula out: yes where every region gets one if the biome allows
+   * (villages, monuments, mansions, temples, the Nether); no where a region can be skipped anyway (outposts are rare;
+   * an End City needs an island, which isn't known here): there it only comes off the list.
+   */
+  strictMisses?: boolean;
+}
+
+/** A suggested spot checked and found empty (kept in Settings, per world). */
+export interface StructMiss {
+  id: string;
+  kind: KindId;
+  x: number;
+  z: number;
+  /** when it was checked */
+  at: string;
 }
 
 const set = (ids: number[], type = '') => Object.fromEntries(ids.map((i) => [i, type])) as Record<number, string>;
@@ -75,7 +92,7 @@ export const KINDS: Record<KindId, StructureKind> = {
     markHint: 'at the base of the entrance tower',
   },
   nether: {
-    id: 'nether',
+    id: 'nether', strictMisses: true,
     dim: 'nether',
     tab: 'Bastions & Fortresses',
     boxHint: 'Each box is one region of the Nether structure grid (480 blocks). A region holds one bastion or fortress, starting inside its box. Exact predicted spots and types unlock once the formula matches a structure you have found.',
@@ -87,7 +104,7 @@ export const KINDS: Record<KindId, StructureKind> = {
     markHint: 'near the middle of the bastion, or on a fortress bridge or spawner',
   },
   village: {
-    id: 'village', dim: 'overworld', tab: 'Villages', cfg: VILLAGE_CFGS[0], cfgs: VILLAGE_CFGS,
+    id: 'village', dim: 'overworld', strictMisses: true, tab: 'Villages', cfg: VILLAGE_CFGS[0], cfgs: VILLAGE_CFGS,
     title: 'Suggested villages', noun: 'village', categories: { village: 'village' }, innerRadius: 0,
     biomes: set(VILLAGE_BIOMES, 'village'),
     boxHint: 'Each box is one region of the village grid (544 blocks). A region holds at most one village, starting inside its box, and only where the biome allows one (plains, meadow, desert, savanna, taiga, snowy plains or taiga). Exact spots unlock once a grid matches the villages you have found.',
@@ -101,21 +118,21 @@ export const KINDS: Record<KindId, StructureKind> = {
     markHint: 'at the foot of the watchtower',
   },
   monument: {
-    id: 'monument', dim: 'overworld', tab: 'Monuments', cfg: MONUMENT_CFGS[0], cfgs: MONUMENT_CFGS,
+    id: 'monument', dim: 'overworld', strictMisses: true, tab: 'Monuments', cfg: MONUMENT_CFGS[0], cfgs: MONUMENT_CFGS,
     title: 'Suggested ocean monuments', noun: 'ocean monument', categories: { monument: 'monument' }, innerRadius: 0,
     biomes: set([24, 47, 48, 49, 50], 'monument'),
     boxHint: 'Each box is one region of the monument grid (512 blocks). A region holds at most one monument, in deep ocean only. Exact spots unlock once a grid matches the monuments you have found.',
     markHint: 'at the middle of the monument (its top)',
   },
   mansion: {
-    id: 'mansion', dim: 'overworld', tab: 'Mansions', cfg: MANSION_CFGS[0], cfgs: MANSION_CFGS,
+    id: 'mansion', dim: 'overworld', strictMisses: true, tab: 'Mansions', cfg: MANSION_CFGS[0], cfgs: MANSION_CFGS,
     title: 'Suggested woodland mansions', noun: 'woodland mansion', categories: { mansion: 'mansion' }, innerRadius: 0,
     biomes: set([29, 186], 'mansion'),
     boxHint: 'Each box is one region of the mansion grid (1280 blocks). A region holds at most one mansion, in a dark forest (or pale garden). Exact spots unlock once a grid matches the mansions you have found.',
     markHint: 'at the front door',
   },
   temple: {
-    id: 'temple', dim: 'overworld', tab: 'Temples', cfg: TEMPLE_CFGS[0], cfgs: TEMPLE_CFGS,
+    id: 'temple', dim: 'overworld', strictMisses: true, tab: 'Temples', cfg: TEMPLE_CFGS[0], cfgs: TEMPLE_CFGS,
     title: 'Suggested temples', noun: 'temple', categories: { temple: 'temple' }, innerRadius: 0,
     biomes: { ...set([2], 'desert_pyramid'), ...set([21, 168], 'jungle_temple'), ...set([6, 184], 'witch_hut'), ...set([12, 30, 179], 'igloo') },
     boxHint: 'Each box is one region of the temple grid (512 blocks). A region holds at most one, and the biome there picks which: a desert pyramid in desert, a jungle temple in jungle, a witch hut in swamp, an igloo in snowy plains or taiga. Exact spots unlock once a grid matches the temples you have found.',
@@ -184,16 +201,42 @@ export interface EndCityState {
   unverified: boolean;
   /** regions that already contain a marked structure (found or planned) */
   marked: Set<string>;
+  /** spots of this kind checked and found empty */
+  misses: StructMiss[];
+  /** the seed formula another kind has settled (used here too), with which kind settled it */
+  learned: { variant: SeedVariant; from: StructureKind } | null;
 }
 
 export const regionKey = (rx: number, rz: number) => `${rx},${rz}`;
 
-export function structureState(kind: StructureKind, seed: string, markers: Marker[], showUnverified: boolean): EndCityState {
+/**
+ * The seed formula (how the 64-bit seed becomes Bedrock's 32-bit one) is the same for every structure: once one kind
+ * has settled it (likely or confirmed by its finds), the others use it too. → that formula and the kind, or null.
+ */
+export function learnedFormula(seed: string, markers: Marker[], misses: StructMiss[] = [], except?: StructureKind): { variant: SeedVariant; from: StructureKind } | null {
+  let best: { variant: SeedVariant; from: StructureKind; coincidence: number } | null = null;
+  for (const k of Object.values(KINDS)) {
+    if (k === except) continue;
+    const finds = structureFinds(k, markers); if (!finds.length) continue;
+    const km = misses.filter((m) => m.kind === k.id);
+    for (const cfg of k.cfgs ?? [k.cfg]) {
+      const a = assess(cfg, seed, finds, { misses: km, strictMisses: k.strictMisses });
+      const c = Math.min(1, a.coincidence * (k.cfgs?.length ?? 1));
+      if (a.best && a.best.matches === finds.length && c <= 1 / 20 && (!best || c < best.coincidence)) best = { variant: a.best.variant, from: k, coincidence: c };
+    }
+  }
+  return best ? { variant: best.variant, from: best.from } : null;
+}
+
+export function structureState(kind: StructureKind, seed: string, markers: Marker[], showUnverified: boolean, allMisses: StructMiss[] = []): EndCityState {
   const finds = structureFinds(kind, markers);
+  const misses = allMisses.filter((m) => m.kind === kind.id);
+  const learned = learnedFormula(seed, markers, allMisses, kind);
+  const opts = { variants: learned ? [learned.variant] : undefined, misses, strictMisses: kind.strictMisses };
   // (Several grids to choose from: the one that matches every find, the least likely by chance; the chance
   // of a coincidence counts every grid tried.)
   const cfgs = kind.cfgs ?? [kind.cfg];
-  const tried = cfgs.map((cfg) => ({ cfg, a: assess(cfg, seed, finds) }));
+  const tried = cfgs.map((cfg) => ({ cfg, a: assess(cfg, seed, finds, opts) }));
   const ok = tried.filter((t) => t.a.best && t.a.best.matches === finds.length && finds.length > 0).sort((x, y) => x.a.coincidence - y.a.coincidence);
   const pick = ok[0] ?? tried[0];
   const cfg = pick.cfg;
@@ -207,7 +250,8 @@ export function structureState(kind: StructureKind, seed: string, markers: Marke
   let unverified = false;
   if (trusted && assessment.best) pinVariant = assessment.best.variant;
   else if (showUnverified && assessment.confidence !== 'mismatch') {
-    pinVariant = seedVariants(seed)[0];
+    // (The formula another kind settled; else the first not ruled out by a spot found empty.)
+    pinVariant = learned?.variant ?? assessment.left?.[0] ?? seedVariants(seed)[0];
     unverified = true;
   }
   const marked = new Set<string>();
@@ -217,20 +261,26 @@ export function structureState(kind: StructureKind, seed: string, markers: Marke
     const r = regionOfBlock(cfg, m.x, m.z);
     marked.add(regionKey(r.rx, r.rz));
   }
-  return { kind, cfg, assessment, pinVariant, unverified, marked };
+  return { kind, cfg, assessment, pinVariant, unverified, marked, misses, learned };
 }
 
 /** End-only convenience (used by older callers/tests). */
 export function endCityState(seed: string, markers: Marker[], showUnverified: boolean): EndCityState {
-  return structureState(KINDS.end, seed, markers, showUnverified);
+  return structureState(KINDS.end, seed, markers, showUnverified, []);
 }
 
 /** Regions that cannot hold a structure (End: main island and the empty ring around it). */
 export function regionTooClose(kind: StructureKind, rx: number, rz: number, cfg = kind.cfg): boolean {
   if (!kind.innerRadius) return false;
+  // (The whole box inside the empty middle square.)
   const b = spawnBox(cfg, rx, rz);
-  const far = Math.max(Math.hypot(b.x0, b.z0), Math.hypot(b.x1, b.z0), Math.hypot(b.x0, b.z1), Math.hypot(b.x1, b.z1));
-  return far < kind.innerRadius;
+  return inEndMiddle(b.x0, b.z0, kind.innerRadius) && inEndMiddle(b.x1, b.z1, kind.innerRadius);
+}
+
+/** Whether a spot (region rx, rz) was checked and found empty: the same spot, or anywhere in a search box's region. */
+export function isMissed(state: Pick<EndCityState, 'cfg' | 'misses'>, rx: number, rz: number, x: number, z: number, sk: Suggestion['kind']): boolean {
+  const near = Math.max(state.cfg.tolerance * 2, 32);
+  return state.misses.some((m) => { const r = regionOfBlock(state.cfg, m.x, m.z); return r.rx === rx && r.rz === rz && (sk === 'box' || Math.hypot(m.x - x, m.z - z) <= near); });
 }
 
 /** Nearest places to look, skipping regions that already have a marked structure. */
@@ -255,8 +305,10 @@ export function suggestions(state: EndCityState, origin: { x: number; z: number 
           p = { x: Math.round((b.x0 + b.x1) / 2), z: Math.round((b.z0 + b.z1) / 2), type: null };
           sk = 'box';
         }
-        // End: no land inside the empty ring around the main island
-        if (kind.innerRadius && Math.hypot(p.x, p.z) < kind.innerRadius) continue;
+        // End: nothing inside the empty middle square (1,000 × 1,000 round the main island)
+        if (kind.innerRadius && inEndMiddle(p.x, p.z, kind.innerRadius)) continue;
+        // (Checked and found empty: off the list.)
+        if (isMissed(state, rx, rz, p.x, p.z, sk)) continue;
         out.push({ kind: sk, rx, rz, x: p.x, z: p.z, type: p.type, dist: Math.hypot(p.x - origin.x, p.z - origin.z) });
       }
     const ringEdge = r * w;

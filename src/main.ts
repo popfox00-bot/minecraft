@@ -4,7 +4,7 @@ import './styles.css';
 import { BiomeClient } from './gen/client';
 import { Store } from './store';
 import { Syncer } from './sync/syncer';
-import { KINDS, TYPE_LABEL, kindForDim, structureState, type StructureKind } from './structures/endCities';
+import { KINDS, TYPE_LABEL, kindForDim, structureState, type StructMiss, type StructureKind } from './structures/endCities';
 import { structuresPanel, type StructuresHost } from './ui/structures';
 import * as bedrock from './structures/bedrock';
 import { isSlimeChunk } from './structures/slime';
@@ -302,18 +302,19 @@ async function main() {
   const STRUCT_CATS = new Set(Object.values(KINDS).flatMap((k) => Object.values(k.categories)));
   // (Each dimension's own: Overworld villages, outposts, monuments, mansions and temples; Nether; End.)
   let structKind: StructureKind = kindForDim(store.settings.dim);
-  let structState = structureState(structKind, store.settings.seed, store.markers, store.settings.structUnverified);
+  const missesOf = () => (store.settings.structMisses ?? []) as StructMiss[];
+  let structState = structureState(structKind, store.settings.seed, store.markers, store.settings.structUnverified, missesOf());
   let structKey = '';
   const structPanelOpen = () => current.startsWith('Suggested ');
   function refreshStructures(force = false) {
     const st = store.settings;
     structKind = kindForDim(st.dim, structKind);
     // only seed, the layer toggles and structure markers affect predictions
-    const key = [structKind.id, st.seed, st.dim, st.structBoxes, st.structPins, st.structUnverified,
+    const key = [structKind.id, st.seed, st.dim, st.structBoxes, st.structPins, st.structUnverified, JSON.stringify(st.structMisses ?? []), JSON.stringify(st.structHere ?? {}),
       ...store.markers.filter((m) => STRUCT_CATS.has(m.categoryId)).map((m) => `${m.id}:${m.categoryId}:${m.x}:${m.z}:${m.dim}:${m.status}`)].join('|');
     if (key === structKey && !force) return;
     structKey = key;
-    structState = structureState(structKind, st.seed, store.markers, st.structUnverified);
+    structState = structureState(structKind, st.seed, store.markers, st.structUnverified, missesOf());
     view.setStructures({
       state: structState,
       boxes: st.structBoxes,
@@ -331,6 +332,9 @@ async function main() {
     store,
     state: () => structState,
     origin: () => {
+      // (Your location in this dimension, if you've set one; else the map centre.)
+      const here = store.settings.structHere?.[structKind.dim];
+      if (here) return { x: here.x, z: here.z, label: `your location (${here.x}, ${here.z})`, here: true };
       if (store.settings.dim !== structKind.dim) return { x: 0, z: 0, label: structKind.id === 'end' ? 'the main island' : '0, 0' };
       const c = view.centerBlock();
       return { x: c.x, z: c.z, label: `map centre (${c.x}, ${c.z})` };
@@ -344,6 +348,14 @@ async function main() {
     },
     editMarker: (m) => { if (m.dim !== store.settings.dim) void switchDim(m.dim, true); view.goTo(m.x, m.z); openMarker(m, false); },
     switchKind: (k) => void openStructures(k),
+    centre: () => view.centerBlock(),
+    markMissed: (sg) => {
+      const list = missesOf();
+      void store.updateSettings({ structMisses: [...list, { id: `miss-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: structKind.id, x: sg.x, z: sg.z, at: new Date().toISOString() }] });
+      toast(`Marked ${sg.x}, ${sg.z} as not found`);
+    },
+    unmarkMissed: (id) => void store.updateSettings({ structMisses: missesOf().filter((m) => m.id !== id) }),
+    setHere: (here) => { const all = { ...(store.settings.structHere ?? {}) }; if (here) all[structKind.dim] = here; else delete all[structKind.dim]; void store.updateSettings({ structHere: all }); },
     biomeAt: (x, z) => client.biomeAt(store.settings.seed, mcResolved(), 'overworld', x, z),
   };
   // keep "Nearest to map centre" current while the panel is open
