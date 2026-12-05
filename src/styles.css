@@ -314,3 +314,25 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .struct-missed li.missed.sure .miss-mark { background: color-mix(in srgb, var(--danger, #c0392b) 30%, transparent); }
 .struct-missed li.missed { opacity: .55; }
 .struct-missed .miss-mark { background: var(--line); color: var(--fg, inherit); }
+
+/* ---- status tags: clear, colour-coded; on a marker only while it's hovered, picked or focused ---- */
+.st-tag { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: 999px; font-size: 11px; font-weight: 700; line-height: 17px; vertical-align: 1px; color: #fff; background: #6b7280; }
+.st-planned { background: transparent; color: var(--text); box-shadow: inset 0 0 0 1.5px var(--muted); }
+.st-fresh { background: #1f9d55; } .st-found { background: #2f6f9f; } .st-looted { background: #8a6d3b; } .st-built { background: #6d3fa0; }
+.mk-label .mk-variant { margin-left: 6px; color: var(--muted); }
+.mk-label .st-tag, .mk-label .mk-variant { display: none; }
+.mk-wrap:hover .mk-label .st-tag, .mk-wrap.selected .mk-label .st-tag, .mk-wrap:focus .mk-label .st-tag,
+.mk-wrap:hover .mk-label .mk-variant, .mk-wrap.selected .mk-label .mk-variant, .mk-wrap:focus .mk-label .mk-variant { display: inline-block; }
+.mk-wrap:hover, .mk-wrap:focus { z-index: 2000 !important; }
+.mk-fresh { box-shadow: 0 0 0 2px #1f9d55; }
+
+/* ---- the dimension picked colours the app: Overworld green, Nether red, End purple ---- */
+:root[data-dim='overworld'] { --accent: #2f8a4c; --dim-tint: #2f8a4c; }
+:root[data-dim='nether'] { --accent: #b3402f; --dim-tint: #b3402f; }
+:root[data-dim='end'] { --accent: #7a4fb0; --dim-tint: #7a4fb0; }
+:root[data-theme='dark'][data-dim='overworld'] { --accent: #6cc58a; --accent-text: #0f1418; --dim-tint: #6cc58a; }
+:root[data-theme='dark'][data-dim='nether'] { --accent: #e47b6a; --accent-text: #0f1418; --dim-tint: #e47b6a; }
+:root[data-theme='dark'][data-dim='end'] { --accent: #b996e6; --accent-text: #0f1418; --dim-tint: #b996e6; }
+.topbar, .sheet-head { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--dim-tint, var(--accent)) 55%, transparent); }
+.tabs .tab.on { color: var(--dim-tint, var(--text)); }
+.readout, .legend { border-color: color-mix(in srgb, var(--dim-tint, var(--line)) 45%, var(--line)); }

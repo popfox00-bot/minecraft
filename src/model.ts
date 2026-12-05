@@ -1,8 +1,36 @@
 import type { Dimension } from './coords';
 import type { IconName } from './icons';
 
-export type Status = 'planned' | 'found' | 'built' | 'looted';
-export const STATUSES: Status[] = ['planned', 'found', 'built', 'looted'];
+export type Status = 'planned' | 'fresh' | 'found' | 'looted' | 'built';
+export const STATUSES: Status[] = ['planned', 'fresh', 'found', 'looted', 'built'];
+/** What each status means, as shown (Fresh: found and untouched; Looted: its chests taken). */
+export const STATUS_LABEL: Record<Status, string> = { planned: 'Planned', fresh: 'Fresh (untouched)', found: 'Found', looted: 'Looted', built: 'Built' };
+
+/**
+ * A structure's variants, per category: which kind of it this one is (an End City with a ship or without, a bastion's
+ * layout, a village's biome…). Optional on a marker; none for categories without variants.
+ */
+export const VARIANTS: Record<string, [string, string][]> = {
+  'end-city': [['plain', 'End City'], ['ship', 'End City with ship']],
+  bastion: [['bridge', 'Bridge'], ['hoglin-stables', 'Hoglin stables'], ['housing', 'Housing units'], ['treasure', 'Treasure room']],
+  'nether-fortress': [['plain', 'Nether fortress'], ['blaze', 'With blaze spawner'], ['wart', 'With nether wart']],
+  village: [['plains', 'Plains village'], ['desert', 'Desert village'], ['savanna', 'Savanna village'], ['taiga', 'Taiga village'], ['snowy', 'Snowy village'], ['abandoned', 'Abandoned (zombie) village']],
+  temple: [['desert-pyramid', 'Desert pyramid'], ['jungle-temple', 'Jungle temple'], ['witch-hut', 'Witch hut'], ['igloo', 'Igloo'], ['igloo-basement', 'Igloo with basement']],
+  'pillager-outpost': [['plain', 'Pillager outpost'], ['iron-golem', 'With caged iron golem']],
+  monument: [['plain', 'Ocean monument']],
+  mansion: [['plain', 'Woodland mansion']],
+  'ancient-city': [['plain', 'Ancient city']],
+  'trial-chamber': [['plain', 'Trial chamber'], ['ominous', 'With ominous vaults']],
+  stronghold: [['plain', 'Stronghold'], ['portal', 'Portal room found'], ['library', 'Library found']],
+  shipwreck: [['sunk', 'Sunk (underwater)'], ['beached', 'Beached'], ['upright', 'Upright'], ['sideways', 'On its side'], ['upside-down', 'Upside down']],
+  'ruined-portal': [['standard', 'Standard'], ['giant', 'Giant'], ['buried', 'Buried'], ['underwater', 'Underwater'], ['jungle', 'Jungle'], ['desert', 'Desert'], ['mountain', 'Mountain'], ['nether', 'In the Nether']],
+  'ocean-ruins': [['warm', 'Warm (sandstone)'], ['cold', 'Cold (stone brick)'], ['large', 'Large']],
+  'trail-ruins': [['plain', 'Trail ruins']],
+  mineshaft: [['normal', 'Mineshaft'], ['badlands', 'Badlands (mesa) mineshaft']],
+  'buried-treasure': [['plain', 'Buried treasure']],
+};
+/** A marker's variant shown (or ''). */
+export const variantLabel = (categoryId: string, variant?: string) => (variant && VARIANTS[categoryId]?.find(([v]) => v === variant)?.[1]) || '';
 
 export interface Marker {
   id: string;
@@ -14,6 +42,8 @@ export interface Marker {
   dim: Dimension;
   notes: string;
   status: Status;
+  /** which kind of the structure it is (VARIANTS), if chosen */
+  variant?: string;
   /** ISO timestamp */
   createdAt: string;
   /** Show this marker's linked portal position in the other dimension. */
@@ -121,6 +151,12 @@ const DEFAULT_CATS: [string, string, IconName][] = [
   ['Nether Fortress', '#8e2f2f', 'sword'],
   ['Pillager Outpost', '#59614f', 'flag'],
   ['Temple', '#b8913a', 'pick'],
+  ['Shipwreck', '#7a5230', 'ship'],
+  ['Ruined Portal', '#6d3fa0', 'portal'],
+  ['Ocean Ruins', '#3b8ea5', 'trident'],
+  ['Trail Ruins', '#a46a4a', 'pick'],
+  ['Mineshaft', '#8a6d3b', 'pick'],
+  ['Buried Treasure', '#d4a017', 'chest'],
 ];
 
 export function slug(s: string): string {
