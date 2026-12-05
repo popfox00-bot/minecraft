@@ -105,7 +105,7 @@ async function main() {
   let pinned: { x: number; z: number } | null = null;
   let cursor: { x: number; z: number } | null = null;
   const view = new MapView(mapEl, store, client, mcResolved, {
-    onPick: (p) => { pinned = p; view.showPick(p); view.select(null); updateReadout(); },
+    onPick: (p) => { if (pickingHere) { askHere(p); return; } pinned = p; view.showPick(p); view.select(null); updateReadout(); },
     onMarker: (m) => { pinned = null; view.showPick(null); view.select(m.id); openMarker(m, false); },
     onMeasure: async (m) => { await store.updateSettings({ measure: m }); toggleMeasure(false); openTools(); },
     onCursor: (p) => { cursor = p; updateReadout(); },
@@ -349,6 +349,7 @@ async function main() {
     editMarker: (m) => { if (m.dim !== store.settings.dim) void switchDim(m.dim, true); view.goTo(m.x, m.z); openMarker(m, false); },
     switchKind: (k) => void openStructures(k),
     centre: () => view.centerBlock(),
+    pickHere: () => pickHere(),
     markMissed: (sg, sure) => {
       const list = missesOf();
       void store.updateSettings({ structMisses: [...list, { id: `miss-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: structKind.id, x: sg.x, z: sg.z, at: new Date().toISOString(), sure }] });
@@ -399,6 +400,24 @@ async function main() {
     view.goTo(m.x, m.z, Math.max(view.map.getZoom(), 2));
     view.select(m.id);
     if (matchMedia('(max-width: 759px)').matches) closeSheet();
+  }
+
+  // ---- your location, picked on the map: tap, then confirm ----
+  let pickingHere = false;
+  function stopPickingHere() { pickingHere = false; banner.classList.remove('show'); banner.innerHTML = ''; view.showPick(null); }
+  function pickHere() {
+    pickingHere = true;
+    if (matchMedia('(max-width: 759px)').matches) closeSheet();
+    banner.innerHTML = ''; banner.classList.add('show');
+    banner.append(`Tap the map where you are (${DIM_LABEL[structKind.dim]}). `, h('button', { class: 'small', onclick: () => { stopPickingHere(); void openStructures(structKind, false); } }, 'Cancel'));
+  }
+  function askHere(p: { x: number; z: number }) {
+    const x = Math.floor(p.x); const z = Math.floor(p.z);
+    view.showPick({ x, z });
+    banner.innerHTML = '';
+    banner.append(`Set your location to ${x}, ${z}? `,
+      h('button', { class: 'small primary', onclick: () => { stopPickingHere(); structHost.setHere({ x, z }); toast(`Your location: ${x}, ${z}`); void openStructures(structKind, false); } }, 'Confirm'),
+      h('button', { class: 'small', onclick: () => { banner.innerHTML = ''; banner.append(`Tap the map where you are (${DIM_LABEL[structKind.dim]}). `, h('button', { class: 'small', onclick: () => { stopPickingHere(); void openStructures(structKind, false); } }, 'Cancel')); view.showPick(null); } }, 'Pick again'));
   }
 
   // ---- measure ----

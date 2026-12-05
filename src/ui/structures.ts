@@ -17,6 +17,8 @@ export interface StructuresHost {
   origin(): { x: number; z: number; label: string; here?: boolean };
   /** the map centre (block) */
   centre(): { x: number; z: number };
+  /** pick your location by tapping the map (then confirm) */
+  pickHere(): void;
   /** a suggested spot checked: not found (unsure) or not here (certain) / put back */
   markMissed(s: Suggestion, sure: boolean): void;
   unmarkMissed(id: string): void;
@@ -119,7 +121,7 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
 
   // ---- suggestions ----
   const o = host.origin();
-  const list = h('ul', { class: 'hits' });
+  const list = h('ul', { class: 'hits struct-hits' });
   // (Overworld: more are worked out, then only those whose biome allows the structure are listed.)
   const want = 10;
   const raw = suggestions(st, o, kind.biomes ? 40 : want, kind.biomes ? 24 : 12);
@@ -190,8 +192,9 @@ function hereBox(host: StructuresHost, kind: StructureKind, o: { x: number; z: n
   for (const i of [x, z]) i.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') set(); });
   return h('div', { class: 'struct-here' },
     h('h3', {}, `Current location (${DIM_LABEL[kind.dim]})`),
-    h('p', { class: 'hint' }, o.here ? 'The list below is sorted by nearest to here.' : 'Type your coordinates (F3 or Show Coordinates) to sort the list by nearest to you; until then it uses the map centre.'),
+    h('p', { class: 'hint' }, o.here ? 'The list below is sorted by nearest to here.' : 'Pick it on the map (tap, then confirm) or type your coordinates (F3 or Show Coordinates) to sort the list by nearest to you; until then it uses the map centre.'),
     h('div', { class: 'struct-here-row' }, x, z,
+      h('button', { class: 'small primary', title: 'Tap the map where you are, then confirm', onclick: () => host.pickHere() }, '📍 Pick on map'),
       h('button', { class: 'small', onclick: set }, 'Set'),
       h('button', { class: 'small ghost', title: 'Use the map centre as your location', onclick: () => { const c = host.centre(); host.setHere({ x: c.x, z: c.z }); } }, 'Map centre'),
       o.here ? h('button', { class: 'small ghost', onclick: () => host.setHere(null) }, 'Clear') : null));

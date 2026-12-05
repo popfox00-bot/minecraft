@@ -336,3 +336,26 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .topbar, .sheet-head { box-shadow: inset 0 -3px 0 color-mix(in srgb, var(--dim-tint, var(--accent)) 55%, transparent); }
 .tabs .tab.on { color: var(--dim-tint, var(--text)); }
 .readout, .legend { border-color: color-mix(in srgb, var(--dim-tint, var(--line)) 45%, var(--line)); }
+
+/* Suggestions: the place on its own line, its buttons on the line below (never squeezing the coordinates). */
+.struct-hits li { flex-wrap: wrap; padding: 4px 0 8px; }
+.struct-hits li .mitem { flex: 1 1 100%; }
+.struct-hits .mitem-main { min-width: 0; }
+.struct-hits .mitem-name { white-space: nowrap; }
+.struct-hits .hit-btns { flex: 1 1 100%; padding-left: 40px; flex-wrap: wrap; }
+.struct-hits .hit-btns button { flex: 1 1 0; min-width: 0; white-space: nowrap; }
+.struct-here-row input { flex: 1 1 7em; min-width: 6em; }
+
+/* The app's own panels and buttons, set apart from the map's grid lines and search boxes: solid surfaces tinted by
+   the dimension, an edge in its colour, buttons with a coloured rim. */
+:root { --ui-surface: color-mix(in srgb, var(--panel) 90%, var(--dim-tint, var(--accent))); --ui-rim: color-mix(in srgb, var(--dim-tint, var(--accent)) 55%, var(--line)); }
+.sheet, .readout, .legend, .banner { background: var(--ui-surface); }
+.sheet { border-left: 3px solid var(--ui-rim); box-shadow: -6px 0 18px rgba(0, 0, 0, .25); }
+@media (max-width: 759px) { .sheet { border-left: 0; border-top: 3px solid var(--ui-rim); } }
+.topbar button.icon, .tabs, .goto input { background: var(--ui-surface); border-color: var(--ui-rim); }
+.sheet button:not(.icon):not(.mitem):not(.icon-btn):not(.find-row) { border: 1.5px solid var(--ui-rim); border-radius: 10px; }
+.sheet button.primary { color: var(--accent-text); }
+.sheet input, .sheet select, .sheet textarea { border: 1.5px solid var(--ui-rim); border-radius: 10px; }
+.struct-hits li { border-bottom: 1px solid var(--ui-rim); }
+.banner { color: var(--text); border: 1.5px solid var(--ui-rim); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
+.banner button.primary { background: var(--accent); color: var(--accent-text); }
