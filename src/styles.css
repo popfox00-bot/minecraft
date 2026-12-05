@@ -309,6 +309,8 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .struct-here-row input { width: 7.5em; font-size: 16px; }
 .struct-missed-box { margin-top: 10px; }
 .struct-missed-box summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
-.struct-missed-box select { margin: 4px 0 6px; font-size: 16px; }
+.struct-missed-filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 6px; }
+.struct-missed-box select { font-size: 16px; }
+.struct-missed li.missed.sure .miss-mark { background: color-mix(in srgb, var(--danger, #c0392b) 30%, transparent); }
 .struct-missed li.missed { opacity: .55; }
 .struct-missed .miss-mark { background: var(--line); color: var(--fg, inherit); }

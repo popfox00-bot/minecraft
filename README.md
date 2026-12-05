@@ -202,12 +202,13 @@ On the Overworld tab the panel has **Villages**, **Outposts**, **Monuments**, **
 
 In every dimension:
 
-- **Not found:** each suggestion has **Not found** beside **+ Marker**. A spot checked and found empty comes off the list
-  (a search box's whole region, or that exact spot) and moves to **Checked · not found**, greyed, filterable (this
-  kind, or every kind in the dimension), each with **Undo**. Where every region gets a structure if the biome allows it
-  (villages, monuments, mansions, temples, the Nether), it is also evidence: a seed formula that puts one there is
-  ruled out (the status card says how many). Outposts and End Cities only come off the list (a region can be empty
-  anyway). Kept in Settings (`structMisses`), per world.
+- **Not found and Not here:** each suggestion has both beside **+ Marker**. **Not found** (?) means you looked and didn't
+  find it (unsure): it only comes off the list. **Not here** (✗) means you're certain there's none: it comes off the
+  list too and, where every region gets a structure if the biome allows it (villages, monuments, mansions, temples, the
+  Nether), it's evidence: a seed formula that puts one there is ruled out (the status card says how many). Outposts and
+  End Cities only come off the list either way (a region can be empty anyway). Both go to **Checked**, greyed and
+  filterable (this kind or every kind in the dimension; not here, not found or both), each with **Undo** (a search
+  box's whole region, or that exact spot). Kept in Settings (`structMisses`, `sure` for Not here), per world.
 - **One seed formula for every structure:** how the 64-bit seed becomes Bedrock's 32-bit one is the same for all of
   them, so once one kind settles it (its finds give at most a 1 in 20 chance of coincidence), the others use it too:
   only their grid is left to match, their confidence counts one formula instead of three, and unverified pins use it.

@@ -17,8 +17,8 @@ export interface StructuresHost {
   origin(): { x: number; z: number; label: string; here?: boolean };
   /** the map centre (block) */
   centre(): { x: number; z: number };
-  /** a suggested spot checked and found empty / put back */
-  markMissed(s: Suggestion): void;
+  /** a suggested spot checked: not found (unsure) or not here (certain) / put back */
+  markMissed(s: Suggestion, sure: boolean): void;
   unmarkMissed(id: string): void;
   /** your location in this kind's dimension (null: none, sort by the map centre) */
   setHere(here: { x: number; z: number } | null): void;
@@ -139,7 +139,8 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
           h('span', { class: 'mitem-sub' }, `${what} · ${fmtNum(sg.dist, 0)} blocks`, extra))),
       h('span', { class: 'hit-btns' },
         h('button', { class: 'small', title: `Add a planned ${kind.noun} marker here`, onclick: () => host.addPlanned(sg) }, '+ Marker'),
-        h('button', { class: 'small ghost', title: kind.strictMisses ? 'Checked: nothing here. Rules out the formulas that put one here, and takes it off the list' : 'Checked: nothing here. Takes it off the list', onclick: () => host.markMissed(sg) }, 'Not found'))));
+        h('button', { class: 'small ghost', title: 'Looked, didn\'t find it (not sure): off the list, but it doesn\'t count against a formula', onclick: () => host.markMissed(sg, false) }, 'Not found'),
+        h('button', { class: 'small ghost', title: kind.strictMisses ? 'Certain there\'s none here: off the list, and it rules out the formulas that put one here' : 'Certain there\'s none here: off the list', onclick: () => host.markMissed(sg, true) }, 'Not here'))));
   }); };
   if (!kind.biomes) fill(raw.slice(0, want));
   else {
@@ -202,27 +203,29 @@ function missedBox(host: StructuresHost, kind: StructureKind, o: { x: number; z:
   const inDim = all.filter((m) => KINDS[m.kind as keyof typeof KINDS]?.dim === kind.dim);
   if (!inDim.length) return null;
   const list = h('ul', { class: 'hits struct-missed' });
-  let which: 'kind' | 'all' = 'kind';
+  let which: 'kind' | 'all' = 'kind'; let result: 'any' | 'here' | 'found' = 'any';
   const draw = () => {
-    const shown = (which === 'kind' ? inDim.filter((m) => m.kind === kind.id) : inDim).map((m) => ({ m, d: Math.hypot(m.x - o.x, m.z - o.z) })).sort((a, b) => a.d - b.d);
+    const shown = (which === 'kind' ? inDim.filter((m) => m.kind === kind.id) : inDim).filter((m) => result === 'any' || (result === 'here') === !!m.sure).map((m) => ({ m, d: Math.hypot(m.x - o.x, m.z - o.z) })).sort((a, b) => a.d - b.d);
     list.innerHTML = '';
     if (!shown.length) list.append(h('li', { class: 'hint' }, 'None of this kind.'));
     for (const { m, d } of shown) {
       const k = KINDS[m.kind as keyof typeof KINDS];
-      list.append(h('li', { class: 'missed' },
+      list.append(h('li', { class: `missed${m.sure ? ' sure' : ''}` },
         h('button', { class: 'mitem', onclick: () => host.flyTo(m.x, m.z) },
-          h('span', { class: 'hit-num miss-mark' }, '✗'),
+          h('span', { class: 'hit-num miss-mark' }, m.sure ? '✗' : '?'),
           h('span', { class: 'mitem-main' }, h('span', { class: 'mitem-name' }, `${m.x}, ${m.z}`),
-            h('span', { class: 'mitem-sub' }, `${k ? k.noun : m.kind} not found · ${fmtNum(d, 0)} blocks · ${new Date(m.at).toLocaleDateString()}`))),
+            h('span', { class: 'mitem-sub' }, `${k ? k.noun : m.kind}: ${m.sure ? 'not here (certain)' : 'not found (unsure)'} · ${fmtNum(d, 0)} blocks · ${new Date(m.at).toLocaleDateString()}`))),
         h('button', { class: 'small ghost', title: 'Put it back on the list', onclick: () => host.unmarkMissed(m.id) }, 'Undo')));
     }
   };
-  const filter = h('select', { 'aria-label': 'Show', onchange: (e: Event) => { which = (e.target as HTMLSelectElement).value as 'kind' | 'all'; draw(); } },
+  const filter = h('select', { 'aria-label': 'Which kinds', onchange: (e: Event) => { which = (e.target as HTMLSelectElement).value as 'kind' | 'all'; draw(); } },
     h('option', { value: 'kind' }, `${kind.tab} only`), h('option', { value: 'all' }, `Every kind (${DIM_LABEL[kind.dim]})`));
+  const results = h('select', { 'aria-label': 'Which results', onchange: (e: Event) => { result = (e.target as HTMLSelectElement).value as 'any' | 'here' | 'found'; draw(); } },
+    h('option', { value: 'any' }, 'Not here and not found'), h('option', { value: 'here' }, 'Not here (certain)'), h('option', { value: 'found' }, 'Not found (unsure)'));
   draw();
   const mine = inDim.filter((m) => m.kind === kind.id).length;
   return h('details', { class: 'struct-missed-box' },
-    h('summary', {}, `Checked · not found (${mine}${inDim.length > mine ? ` of ${inDim.length}` : ''})`),
-    h('p', { class: 'hint' }, kind.strictMisses ? 'Each one rules out the seed formulas that put a structure there.' : 'These are off the list; they don\'t rule a formula out (a region can be empty anyway).'),
-    filter, list);
+    h('summary', {}, `Checked (${mine}${inDim.length > mine ? ` of ${inDim.length}` : ''})`),
+    h('p', { class: 'hint' }, `Not found (?): you looked and didn't find it, so it's only off the list. Not here (✗): you're certain there's none${kind.strictMisses ? ', which also rules out the seed formulas that put one there' : '; it\'s off the list (a region can be empty anyway, so it doesn\'t rule a formula out)'}.`),
+    h('div', { class: 'struct-missed-filters' }, filter, results), list);
 }

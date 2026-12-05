@@ -65,18 +65,22 @@ describe('Learning from spots found empty, across kinds, and the End middle', ()
     const { learnedFormula } = await import('../src/structures/endCities');
     const cfg = VILLAGE_CFGS[0];
     const p = candidate(cfg, v[0].seed32, 0, 0);
-    const misses = [{ id: 'm1', kind: 'village' as const, x: p.x, z: p.z, at: '' }];
+    const misses = [{ id: 'm1', kind: 'village' as const, x: p.x, z: p.z, at: '', sure: true }];
     const st = structureState(KINDS.village, SEED, [], true, misses);
     expect(st.assessment.ruledOut).toBeGreaterThanOrEqual(1);
     expect(st.pinVariant?.id).not.toBe('low32');
     const listed = suggestions(st, { x: p.x, z: p.z }, 20);
     expect(listed.some((sg) => Math.hypot(sg.x - p.x, sg.z - p.z) < 40)).toBe(false);
     expect(learnedFormula(SEED, [], misses)).toBeNull();
+    // (Only not found, unsure: off the list, but nothing ruled out.)
+    const unsure = structureState(KINDS.village, SEED, [], true, [{ ...misses[0], sure: false }]);
+    expect(unsure.assessment.ruledOut ?? 0).toBe(0);
+    expect(suggestions(unsure, { x: p.x, z: p.z }, 20).some((sg) => Math.hypot(sg.x - p.x, sg.z - p.z) < 40)).toBe(false);
   });
   it('outposts: a spot found empty only comes off the list (a region can be empty anyway)', () => {
     const cfg = OUTPOST_CFGS[0];
     const p = candidate(cfg, v[0].seed32, 0, 0);
-    const st = structureState(KINDS.outpost, SEED, [], true, [{ id: 'm', kind: 'outpost', x: p.x, z: p.z, at: '' }]);
+    const st = structureState(KINDS.outpost, SEED, [], true, [{ id: 'm', kind: 'outpost', x: p.x, z: p.z, at: '', sure: true }]);
     expect(st.assessment.ruledOut ?? 0).toBe(0);
   });
   it('a formula settled by villages is used for the other kinds', async () => {
