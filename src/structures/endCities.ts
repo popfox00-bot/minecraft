@@ -63,7 +63,10 @@ export interface StructureKind {
   strictMisses?: boolean;
 }
 
-/** A suggested spot checked and found empty (kept in Settings, per world). */
+/**
+ * A suggested spot checked (kept in Settings, per world): Not found (looked, didn't find it: unsure, so only off the
+ * list) or Not here (certain there's none: also evidence against the formulas that put one there).
+ */
 export interface StructMiss {
   id: string;
   kind: KindId;
@@ -71,6 +74,8 @@ export interface StructMiss {
   z: number;
   /** when it was checked */
   at: string;
+  /** certain there's none here (Not here); unsure (Not found) when false or missing */
+  sure?: boolean;
 }
 
 const set = (ids: number[], type = '') => Object.fromEntries(ids.map((i) => [i, type])) as Record<number, string>;
@@ -218,7 +223,7 @@ export function learnedFormula(seed: string, markers: Marker[], misses: StructMi
   for (const k of Object.values(KINDS)) {
     if (k === except) continue;
     const finds = structureFinds(k, markers); if (!finds.length) continue;
-    const km = misses.filter((m) => m.kind === k.id);
+    const km = misses.filter((m) => m.kind === k.id && m.sure);
     for (const cfg of k.cfgs ?? [k.cfg]) {
       const a = assess(cfg, seed, finds, { misses: km, strictMisses: k.strictMisses });
       const c = Math.min(1, a.coincidence * (k.cfgs?.length ?? 1));
@@ -232,7 +237,8 @@ export function structureState(kind: StructureKind, seed: string, markers: Marke
   const finds = structureFinds(kind, markers);
   const misses = allMisses.filter((m) => m.kind === kind.id);
   const learned = learnedFormula(seed, markers, allMisses, kind);
-  const opts = { variants: learned ? [learned.variant] : undefined, misses, strictMisses: kind.strictMisses };
+  // (Only a spot you're sure has none counts against a formula; one just not found only comes off the list.)
+  const opts = { variants: learned ? [learned.variant] : undefined, misses: misses.filter((m) => m.sure), strictMisses: kind.strictMisses };
   // (Several grids to choose from: the one that matches every find, the least likely by chance; the chance
   // of a coincidence counts every grid tried.)
   const cfgs = kind.cfgs ?? [kind.cfg];

@@ -349,10 +349,10 @@ async function main() {
     editMarker: (m) => { if (m.dim !== store.settings.dim) void switchDim(m.dim, true); view.goTo(m.x, m.z); openMarker(m, false); },
     switchKind: (k) => void openStructures(k),
     centre: () => view.centerBlock(),
-    markMissed: (sg) => {
+    markMissed: (sg, sure) => {
       const list = missesOf();
-      void store.updateSettings({ structMisses: [...list, { id: `miss-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: structKind.id, x: sg.x, z: sg.z, at: new Date().toISOString() }] });
-      toast(`Marked ${sg.x}, ${sg.z} as not found`);
+      void store.updateSettings({ structMisses: [...list, { id: `miss-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`, kind: structKind.id, x: sg.x, z: sg.z, at: new Date().toISOString(), sure }] });
+      toast(sure ? `Marked ${sg.x}, ${sg.z}: not here` : `Marked ${sg.x}, ${sg.z}: not found`);
     },
     unmarkMissed: (id) => void store.updateSettings({ structMisses: missesOf().filter((m) => m.id !== id) }),
     setHere: (here) => { const all = { ...(store.settings.structHere ?? {}) }; if (here) all[structKind.dim] = here; else delete all[structKind.dim]; void store.updateSettings({ structHere: all }); },
