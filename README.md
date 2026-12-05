@@ -213,8 +213,12 @@ In every dimension:
   them, so once one kind settles it (its finds give at most a 1 in 20 chance of coincidence), the others use it too:
   only their grid is left to match, their confidence counts one formula instead of three, and unverified pins use it.
   The status card says which kind it was learned from.
-- **Current location:** type your X and Z (or use the map centre) per dimension, and the list sorts by nearest to
-  you instead of the map centre (`structHere`).
+- **Current location:** **📍 Pick on map** (tap where you are, then Confirm, or Pick again), type your X and Z, or use
+  the map centre, per dimension; the list sorts by nearest to you instead of the map centre (`structHere`).
+- **Suggestion rows:** the place on its own line, + Marker / Not found / Not here on the line below (a narrow panel
+  never squeezes the coordinates).
+- **Set apart from the map:** panels, the readout, the legend and the tool buttons are solid surfaces tinted by the
+  dimension, with an edge in its colour, so they don't blend into the grid lines and search boxes.
 - **Variants and statuses:** a marker of a structure category has a **Variant** (End City or End City with ship; a
   bastion's bridge, hoglin stables, housing units or treasure room; a village's biome or abandoned; desert pyramid, jungle
   temple, witch hut, igloo or igloo with basement; shipwreck, ruined portal, ocean ruins and mineshaft kinds…), and the
