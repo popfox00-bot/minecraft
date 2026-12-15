@@ -393,3 +393,33 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .tabs .tab { color: var(--tab-c); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
 .tabs .tab::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--tab-c); flex: none; }
 .tabs .tab.on { color: var(--tab-c); background: color-mix(in srgb, var(--tab-c) 16%, transparent); box-shadow: inset 0 -3px 0 var(--tab-c); }
+
+/* ---- icons beside tabs, panel titles and section headings ---- */
+.glyph { display: block; flex: none; }
+.sheet-head h2 { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.title-ico { color: var(--dim-tint, var(--accent)); display: inline-grid; flex: none; }
+.sheet h3.sec { display: flex; align-items: center; gap: 7px; }
+.sec-ico { color: var(--dim-tint, var(--accent)); display: inline-grid; flex: none; }
+.tab-ico { display: inline-grid; flex: none; }
+.tabs .tab::before { content: none; }
+.tabs .tab { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.tabs .tab-overworld .tab-ico, .tabs .tab-nether .tab-ico, .tabs .tab-end .tab-ico { color: var(--tab-c); }
+
+/* ---- buttons that stand out from the panel behind them ----
+   The panels are tinted by the dimension; a button is a solid raised surface with a coloured rim and a shadow, so
+   it never blends into the panel. The tab that's on, and primary buttons, are filled with the accent colour. */
+:root { --btn-bg: #ffffff; --btn-text: #1b1d20; }
+:root[data-theme='dark'] { --btn-bg: #33373d; --btn-text: #eef0f2; }
+.sheet button:not(.icon):not(.mitem):not(.find-row):not(.tab),
+.readout button, .banner button {
+  background: var(--btn-bg); color: var(--btn-text); font-weight: 600;
+  border: 1.5px solid var(--ui-rim); box-shadow: 0 1px 2px rgba(0, 0, 0, .22), 0 2px 6px rgba(0, 0, 0, .08);
+}
+.sheet button:not(.icon):not(.mitem):not(.find-row):not(.tab):hover, .readout button:hover, .banner button:hover { filter: brightness(.97); border-color: var(--accent); }
+.sheet button.primary, .readout button.primary, .banner button.primary { background: var(--accent) !important; color: var(--accent-text) !important; border-color: var(--accent) !important; }
+.sheet button.danger { color: var(--danger); }
+.sheet .tabs { background: var(--ui-surface); border: 1.5px solid var(--ui-rim); padding: 3px; gap: 3px; flex-wrap: wrap; }
+.sheet .tabs button.tab { background: var(--btn-bg) !important; color: var(--btn-text) !important; font-weight: 600; border: 1.5px solid var(--ui-rim) !important; border-radius: 7px; box-shadow: 0 1px 2px rgba(0, 0, 0, .18); }
+.sheet .tabs button.tab.on { background: var(--accent) !important; color: var(--accent-text) !important; border-color: var(--accent) !important; box-shadow: none; }
+.search-switch { margin-bottom: 12px; }
+.search-switch .tab { flex: 1 1 0; }

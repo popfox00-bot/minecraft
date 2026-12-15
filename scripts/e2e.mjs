@@ -178,7 +178,7 @@ await page.screenshot({ path: path.join(os.tmpdir(), 'wa-biome-search.png') });
 
 // 7b. Suggested End Cities: boxes first, predictions unlock as finds match
 await page.locator('.sheet-head button[aria-label="Close"]').click().catch(() => {});
-await page.getByRole('button', { name: 'Suggested structures' }).click();
+await page.getByRole('button', { name: 'Search' }).click(); await page.locator('.search-switch').getByRole('tab', { name: 'Structures' }).click();
 await page.waitForSelector('.struct-card');
 await page.getByRole('tab', { name: 'End Cities' }).click();
 await page.waitForSelector('.struct-card');
@@ -342,7 +342,7 @@ await b2.close();
 {
   const nb = await chromium.launch(); const n = await nb.newPage({ viewport: { width: 420, height: 900 } });
   await n.goto(url); await n.waitForSelector('html[data-ready="1"]', { timeout: 30000 });
-  await n.getByRole('button', { name: 'Suggested structures' }).click(); await n.waitForTimeout(400);
+  await n.getByRole('button', { name: 'Search' }).click(); await n.waitForTimeout(400);
   const half = await n.evaluate(() => { const s = document.querySelector('.sheet').getBoundingClientRect(); const r = document.querySelector('.readout').getBoundingClientRect(); return { h: s.height / innerHeight, readoutAbove: r.bottom <= s.top + 1 }; });
   check('narrow window: the panel is half the height, the readout above it', half.h > 0.45 && half.h < 0.55 && half.readoutAbove, JSON.stringify(half));
   await n.mouse.click(210, 300); await n.waitForTimeout(300);
@@ -350,7 +350,14 @@ await b2.close();
   await n.getByRole('button', { name: 'Settings' }).click(); await n.waitForTimeout(300); await n.keyboard.press('Escape'); await n.waitForTimeout(300);
   const escClosed = await n.evaluate(() => !document.querySelector('.sheet').classList.contains('open'));
   check('narrow window: a map tap and Esc close the panel', tapClosed && escClosed, `tap ${tapClosed}, Esc ${escClosed}`);
-  const colours = await n.evaluate(() => [...document.querySelectorAll('.tabs .tab')].map((t) => getComputedStyle(t).color));
+  // One Search button: Biomes and Structures in one panel, switched at its top.
+  await n.getByRole('button', { name: 'Search' }).click(); await n.locator('.search-switch').getByRole('tab', { name: 'Biomes' }).click(); await n.waitForTimeout(200);
+  const biomeTitle = await n.locator('.sheet-head h2').textContent();
+  await n.locator('.search-switch').getByRole('tab', { name: 'Structures' }).click(); await n.waitForTimeout(300);
+  const structTitle = await n.locator('.sheet-head h2').textContent();
+  check('one Search button: Biomes and Structures, switched at its top', /Find biome/.test(biomeTitle) && /^Suggested /.test(structTitle) && await n.locator('.sheet-head svg.glyph').count() === 1, `${biomeTitle} / ${structTitle}`);
+  await n.keyboard.press('Escape');
+  const colours = await n.evaluate(() => [...document.querySelectorAll('.topbar .tabs .tab')].map((t) => getComputedStyle(t).color));
   check('the dimension tabs each have their own colour', new Set(colours).size === 3, colours.join(' | '));
   await nb.close();
 }

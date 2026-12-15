@@ -28,6 +28,7 @@ import {
   type BiomeSearchHost,
   type PanelHost,
 } from './ui/panels';
+import { glyph, titleGlyph } from './ui/glyphs';
 
 const ICON = {
   list: '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>',
@@ -72,8 +73,7 @@ async function main() {
     dimTabs,
     gotoForm,
     h('div', { class: 'top-actions' },
-      iconBtn('Find biome near me', ICON.find, () => openBiomeSearch()),
-      iconBtn('Suggested structures', ICON.castle, () => openStructures()),
+      iconBtn('Search', ICON.find, () => openSearch()),
       iconBtn('Add marker at map centre', ICON.plus, () => addAt(view.centerBlock())),
       measureBtn,
       iconBtn('Converter & measure', ICON.swap, () => openTools()),
@@ -192,7 +192,7 @@ async function main() {
       dimTabs.append(h('button', {
         role: 'tab', class: `tab tab-${d}` + (store.settings.dim === d ? ' on' : ''), 'aria-selected': String(store.settings.dim === d),
         onclick: () => switchDim(d),
-      }, DIM_LABEL[d]));
+      }, h('span', { class: 'tab-ico', html: glyph(d, 16) }), DIM_LABEL[d]));
     }
     document.documentElement.dataset.dim = store.settings.dim;
     const d = store.settings.dim;
@@ -250,7 +250,7 @@ async function main() {
     if (current) closeSheet();
   });
   function openSheet(title: string, body: HTMLElement) {
-    sheetTitle.textContent = title;
+    sheetTitle.replaceChildren(h('span', { class: 'title-ico', html: glyph(titleGlyph(title), 18) }), title);
     sheetBody.innerHTML = '';
     sheetBody.append(body);
     if (!current) setTall(false);
@@ -321,13 +321,30 @@ async function main() {
   const openBiomeSearch = (preset?: { biome: number; autorun: boolean }) => {
     // (Overworld only: the Nether and End biomes here don't match Bedrock.)
     if (!biomesMatchBedrock(store.settings.dim)) {
-      openSheet('Find biome', h('div', {},
+      openSheet('Find biome', withSearchSwitch('biomes', h('div', {},
         h('p', {}, `Biome search is for the Overworld only: this generator's ${DIM_LABEL[store.settings.dim]} biomes don't match Bedrock, so results there would send you to the wrong place.`),
-        h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: async () => { await switchDim('overworld'); openBiomeSearch(preset); } }, 'Switch to the Overworld'))));
+        h('div', { class: 'actions' }, h('button', { class: 'primary', onclick: async () => { await switchDim('overworld'); openBiomeSearch(preset); } }, 'Switch to the Overworld')))));
       return;
     }
-    openSheet('Find biome', biomeSearchPanel(host, biomeHost, preset));
+    openSheet('Find biome', withSearchSwitch('biomes', biomeSearchPanel(host, biomeHost, preset)));
   };
+  // ---- Search: biomes or structures, one button (the last one used opens) ----
+  const SEARCH_KEY = 'worldatlas.searchMode';
+  type SearchMode = 'biomes' | 'structures';
+  const lastSearch = (): SearchMode => { try { return localStorage.getItem(SEARCH_KEY) === 'biomes' ? 'biomes' : 'structures'; } catch { return 'structures'; } };
+  function openSearch(mode: SearchMode = lastSearch()) {
+    try { localStorage.setItem(SEARCH_KEY, mode); } catch { /* private mode */ }
+    if (mode === 'biomes') openBiomeSearch(); else void openStructures();
+  }
+  /** A search panel with the Biomes / Structures switch at its top. */
+  function withSearchSwitch(mode: SearchMode, body: HTMLElement) {
+    try { localStorage.setItem(SEARCH_KEY, mode); } catch { /* private mode */ }
+    const tab = (m: SearchMode, label: string, g: string) => h('button', {
+      role: 'tab', class: 'tab' + (m === mode ? ' on' : ''), 'aria-selected': String(m === mode), onclick: () => m !== mode && openSearch(m),
+    }, h('span', { class: 'tab-ico', html: glyph(g, 16) }), label);
+    return h('div', {}, h('div', { class: 'tabs search-switch', role: 'tablist', 'aria-label': 'Search for' }, tab('biomes', 'Biomes', 'biome'), tab('structures', 'Structures', 'bastion')), body);
+  }
+
   // ---- structure suggestions (End Cities, bastions + fortresses) ----
   const STRUCT_CATS = new Set(Object.values(KINDS).flatMap((k) => Object.values(k.categories)));
   // (Each dimension's own: Overworld villages, outposts, monuments, mansions and temples; Nether; End.)
@@ -396,7 +413,7 @@ async function main() {
     clearTimeout(structMoveTimer);
     structMoveTimer = window.setTimeout(() => {
       const top = sheetBody.scrollTop;
-      openSheet(structKind.title, structuresPanel(structHost));
+      openSheet(structKind.title, withSearchSwitch('structures', structuresPanel(structHost)));
       sheetBody.scrollTop = top;
     }, 300);
   });
@@ -412,7 +429,7 @@ async function main() {
       refreshStructures(true);
       if (structPanelOpen() && current === target.title) return; // refresh already re-rendered it
     }
-    openSheet(target.title, structuresPanel(structHost));
+    openSheet(target.title, withSearchSwitch('structures', structuresPanel(structHost)));
   }
 
   function renderSuggestions() {
