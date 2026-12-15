@@ -77,7 +77,7 @@ check('export -> wipe -> import restores exactly', wiped === 0 && strip(reimport
 // 4. Smoothness while tiles generate: cold cache, pan + zoom, watch the main thread
 await page.getByRole('button', { name: 'Settings' }).click();
 await page.getByRole('button', { name: 'Clear tile cache' }).click();
-await page.locator('.sheet-head button').click();
+await page.locator('.sheet-head button[aria-label="Close"]').click();
 const perf = await page.evaluate(async () => {
   const long = [];
   const obs = new PerformanceObserver((l) => l.getEntries().forEach((e) => long.push(e.duration)));
@@ -177,7 +177,7 @@ check('biome search finds nearest cherry groves', hits.length >= 3 && pins === h
 await page.screenshot({ path: path.join(os.tmpdir(), 'wa-biome-search.png') });
 
 // 7b. Suggested End Cities: boxes first, predictions unlock as finds match
-await page.locator('.sheet-head button').click().catch(() => {});
+await page.locator('.sheet-head button[aria-label="Close"]').click().catch(() => {});
 await page.getByRole('button', { name: 'Suggested structures' }).click();
 await page.waitForSelector('.struct-card');
 await page.getByRole('tab', { name: 'End Cities' }).click();
@@ -313,7 +313,7 @@ async function device() {
   await p.getByLabel('Sync key').fill('e2e-key');
   await p.getByRole('button', { name: 'Connect' }).click();
   await p.waitForSelector('text=Synced', { timeout: 15000 });
-  await p.locator('.sheet-head button').click();
+  await p.locator('.sheet-head button[aria-label="Close"]').click();
   return p;
 }
 const A = await device();
@@ -336,6 +336,24 @@ check('deletion on device B reaches device A', !aNames.includes('Dungeon A') && 
 const same = await Promise.all([A, B].map((p) => p.evaluate(() => JSON.stringify(worldatlas.store.snapshot().markers.map((m) => [m.id, m.name]).sort()))));
 check('devices converge', same[0] === same[1]);
 await b2.close();
+
+// Narrow windows (a split screen beside the game): the panel is a half-height sheet; a tap on the map or Esc
+// closes it, the readout stays above it; the dimension tabs keep their own colours whichever is shown.
+{
+  const nb = await chromium.launch(); const n = await nb.newPage({ viewport: { width: 420, height: 900 } });
+  await n.goto(url); await n.waitForSelector('html[data-ready="1"]', { timeout: 30000 });
+  await n.getByRole('button', { name: 'Suggested structures' }).click(); await n.waitForTimeout(400);
+  const half = await n.evaluate(() => { const s = document.querySelector('.sheet').getBoundingClientRect(); const r = document.querySelector('.readout').getBoundingClientRect(); return { h: s.height / innerHeight, readoutAbove: r.bottom <= s.top + 1 }; });
+  check('narrow window: the panel is half the height, the readout above it', half.h > 0.45 && half.h < 0.55 && half.readoutAbove, JSON.stringify(half));
+  await n.mouse.click(210, 300); await n.waitForTimeout(300);
+  const tapClosed = await n.evaluate(() => !document.querySelector('.sheet').classList.contains('open'));
+  await n.getByRole('button', { name: 'Settings' }).click(); await n.waitForTimeout(300); await n.keyboard.press('Escape'); await n.waitForTimeout(300);
+  const escClosed = await n.evaluate(() => !document.querySelector('.sheet').classList.contains('open'));
+  check('narrow window: a map tap and Esc close the panel', tapClosed && escClosed, `tap ${tapClosed}, Esc ${escClosed}`);
+  const colours = await n.evaluate(() => [...document.querySelectorAll('.tabs .tab')].map((t) => getComputedStyle(t).color));
+  check('the dimension tabs each have their own colour', new Set(colours).size === 3, colours.join(' | '));
+  await nb.close();
+}
 const failed = results.filter((r) => !r.ok).length;
 console.log(`\n${results.length - failed}/${results.length} checks passed`);
 process.exit(failed ? 1 : 0);

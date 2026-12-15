@@ -83,10 +83,22 @@ async function main() {
   const legend = h('div', { class: 'legend' });
   const sheetTitle = h('h2', {});
   const sheetBody = h('div', { class: 'sheet-body' });
+  // (In a narrow window the panel is a sheet from the bottom, half the height at first: ⤢ makes it taller, ⤡ back.)
+  const sheetSize = h('button', { class: 'icon sheet-size', 'aria-label': 'Taller panel', title: 'Taller panel', onclick: () => setTall(!sheet.classList.contains('tall')) }, '⤢');
   const sheet = h('aside', { class: 'sheet', 'aria-hidden': 'true' },
     h('div', { class: 'sheet-head' }, sheetTitle,
-      h('button', { class: 'icon', 'aria-label': 'Close', html: ICON.close, onclick: () => closeSheet() })),
+      h('div', { class: 'sheet-head-acts' }, sheetSize,
+        h('button', { class: 'icon', 'aria-label': 'Close', html: ICON.close, onclick: () => closeSheet() }))),
     sheetBody);
+  function setTall(on: boolean) {
+    sheet.classList.toggle('tall', on); app.classList.toggle('sheet-tall', on);
+    sheetSize.textContent = on ? '⤡' : '⤢';
+    sheetSize.setAttribute('aria-label', on ? 'Shorter panel' : 'Taller panel'); sheetSize.title = sheetSize.getAttribute('aria-label')!;
+  }
+  // (The top bar's height, so a tall panel stops below it.)
+  new ResizeObserver(() => app.style.setProperty('--top-h', `${topbar.offsetHeight}px`)).observe(topbar);
+  // (Its height, for keeping the readout, zoom and legend above it.)
+  new ResizeObserver(() => app.style.setProperty('--sheet-h', `${sheet.classList.contains('open') ? sheet.offsetHeight : 0}px`)).observe(sheet);
   const toastEl = h('div', { class: 'toast', role: 'status' });
   const banner = h('div', { class: 'banner' });
   // (On the Nether and End tabs: why there's no terrain.)
@@ -105,7 +117,11 @@ async function main() {
   let pinned: { x: number; z: number } | null = null;
   let cursor: { x: number; z: number } | null = null;
   const view = new MapView(mapEl, store, client, mcResolved, {
-    onPick: (p) => { if (pickingHere) { askHere(p); return; } pinned = p; view.showPick(p); view.select(null); updateReadout(); },
+    onPick: (p) => {
+      if (pickingHere) { askHere(p); return; }
+      // (A narrow window: a tap on the map closes the open panel, so it never traps the map.)
+      if (current && compact()) { closeSheet(); return; }
+      pinned = p; view.showPick(p); view.select(null); updateReadout(); },
     onMarker: (m) => { pinned = null; view.showPick(null); view.select(m.id); openMarker(m, false); },
     onMeasure: async (m) => { await store.updateSettings({ measure: m }); toggleMeasure(false); openTools(); },
     onCursor: (p) => { cursor = p; updateReadout(); },
@@ -174,7 +190,7 @@ async function main() {
     dimTabs.innerHTML = '';
     for (const d of DIMENSIONS) {
       dimTabs.append(h('button', {
-        role: 'tab', class: 'tab' + (store.settings.dim === d ? ' on' : ''), 'aria-selected': String(store.settings.dim === d),
+        role: 'tab', class: `tab tab-${d}` + (store.settings.dim === d ? ' on' : ''), 'aria-selected': String(store.settings.dim === d),
         onclick: () => switchDim(d),
       }, DIM_LABEL[d]));
     }
@@ -225,14 +241,24 @@ async function main() {
   }
 
   // ---- sheet ----
+  /** A window too narrow for the panel and the map side by side (a split screen beside the game, a phone). */
+  const compact = () => matchMedia('(max-width: 1099px)').matches;
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    if (view.measuring) { toggleMeasure(false); return; }
+    if (pickingHere) { stopPickingHere(); return; }
+    if (current) closeSheet();
+  });
   function openSheet(title: string, body: HTMLElement) {
     sheetTitle.textContent = title;
     sheetBody.innerHTML = '';
     sheetBody.append(body);
+    if (!current) setTall(false);
     sheet.classList.add('open');
     app.classList.add('sheet-open');
     sheet.setAttribute('aria-hidden', 'false');
     current = title;
+    app.style.setProperty('--sheet-h', `${sheet.offsetHeight}px`);
   }
   let current = '';
   function closeSheet() {
@@ -240,6 +266,8 @@ async function main() {
     app.classList.remove('sheet-open');
     sheet.setAttribute('aria-hidden', 'true');
     current = '';
+    setTall(false);
+    app.style.setProperty('--sheet-h', '0px');
     if (view.selectedId) view.select(null);
   }
   const host: PanelHost = {
@@ -281,7 +309,7 @@ async function main() {
       view.showPick(pinned);
       view.goTo(x, z, Math.max(view.map.getZoom(), 0));
       updateReadout();
-      if (matchMedia('(max-width: 759px)').matches) closeSheet();
+      if (compact()) closeSheet();
     },
     fit: (pts) => {
       // keep the pins clear of the top bar and the open panel
@@ -401,7 +429,7 @@ async function main() {
     if (m.dim !== store.settings.dim) await switchDim(m.dim, true);
     view.goTo(m.x, m.z, Math.max(view.map.getZoom(), 2));
     view.select(m.id);
-    if (matchMedia('(max-width: 759px)').matches) closeSheet();
+    if (compact()) closeSheet();
   }
 
   // ---- your location, picked on the map: tap, then confirm ----
@@ -409,7 +437,7 @@ async function main() {
   function stopPickingHere() { pickingHere = false; banner.classList.remove('show'); banner.innerHTML = ''; view.showPick(null); }
   function pickHere() {
     pickingHere = true;
-    if (matchMedia('(max-width: 759px)').matches) closeSheet();
+    if (compact()) closeSheet();
     banner.innerHTML = ''; banner.classList.add('show');
     banner.append(`Tap the map where you are (${DIM_LABEL[structKind.dim]}). `, h('button', { class: 'small', onclick: () => { stopPickingHere(); void openStructures(structKind, false); } }, 'Cancel'));
   }
