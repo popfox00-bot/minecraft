@@ -16,7 +16,7 @@ import {
   type Dimension,
 } from '../coords';
 import { ICON_NAMES, iconSvg, type IconName } from '../icons';
-import { categoryInDim, newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Measure, type Status } from '../model';
+import { autoMarkerName, categoryInDim, defaultVariant, HOUSE_COUNTS, markerDetail, newId, slug, STATUSES, STATUS_LABEL, uniqueName, variantsIn, VERSIONS, type Category, type Marker, type Measure, type Status } from '../model';
 import { measures } from '../measures';
 import { normalizeSeed } from '../seed';
 import type { Store } from '../store';
@@ -139,7 +139,7 @@ export function listPanel(host: PanelHost): HTMLElement {
             h('span', { class: 'mitem-main' },
               h('span', { class: 'mitem-name' }, m.name),
               h('span', { class: 'mitem-sub' },
-                `${formatXZ(m.x, m.z)}${m.y != null ? ` · Y ${m.y}` : ''} · ${dimLabel(m.dim)}${variantLabel(m.categoryId, m.variant) ? ` · ${variantLabel(m.categoryId, m.variant)}` : ''} `, h('span', { class: `st-tag st-${m.status}` }, STATUS_LABEL[m.status] ?? m.status))),
+                `${formatXZ(m.x, m.z)}${m.y != null ? ` · Y ${m.y}` : ''} · ${dimLabel(m.dim)}${!m.autoName && markerDetail(m) ? ` · ${markerDetail(m)}` : ''} `, h('span', { class: `st-tag st-${m.status}` }, STATUS_LABEL[m.status] ?? m.status))),
             h('span', { class: 'mitem-dist' }, m === refMarker ? 'ref' : Number.isFinite(d) ? `${fmtNum(d, 0)}` : '—')),
         ),
       );
@@ -179,16 +179,35 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
   dim.addEventListener('change', () => { drawCats(dim.value as Dimension); cat.dispatchEvent(new Event('change')); });
   const status = h('select', {}, STATUSES.map((s) => h('option', { value: s }, STATUS_LABEL[s])));
   status.value = m.status;
-  // (Which kind of the structure: shown for categories that have variants.)
+  // (Which kind of the structure: shown for categories that have variants, those of the marker's dimension; a
+  // spawner's mob, Blaze at first in the Nether. An End City instead: its houses, and an End ship or not.)
   const variant = h('select', { 'aria-label': 'Variant' }) as HTMLSelectElement;
-  const variantField = field('Variant', variant);
+  const variantField = field('Type', variant);
+  const houses = h('select', { 'aria-label': 'Houses' }, h('option', { value: '' }, 'Not counted'), HOUSE_COUNTS.map((n) => h('option', { value: String(n) }, n >= 5 ? '5 or more' : String(n)))) as HTMLSelectElement;
+  houses.value = m.houses ? String(m.houses) : '';
+  const ship = h('input', { type: 'checkbox', checked: m.variant === 'ship', 'aria-label': 'End ship' }) as HTMLInputElement;
+  const endCityFields = h('div', { class: 'row2 endcity-fields' }, field('Houses', houses), h('label', { class: 'check ship-check' }, ship, h('span', {}, 'With an End ship')));
+  let lastVariant = m.variant ?? '';
   const drawVariants = () => {
-    const opts = VARIANTS[cat.value] ?? [];
+    const isEnd = cat.value === 'end-city';
+    const opts = isEnd ? [] : variantsIn(cat.value, dim.value as Dimension);
     variant.replaceChildren(h('option', { value: '' }, 'Not sure / any'), ...opts.map(([v, label]) => h('option', { value: v }, label)));
-    variant.value = opts.some(([v]) => v === m.variant) ? m.variant! : '';
+    const want = opts.some(([v]) => v === lastVariant) ? lastVariant : defaultVariant(cat.value, dim.value as Dimension);
+    variant.value = opts.some(([v]) => v === want) ? want : '';
     variantField.hidden = !opts.length;
+    endCityFields.hidden = !isEnd;
   };
-  cat.addEventListener('change', drawVariants); drawVariants();
+  variant.addEventListener('change', () => { lastVariant = variant.value; });
+  cat.addEventListener('change', drawVariants); dim.addEventListener('change', drawVariants); drawVariants();
+  // (The name: made from the category and details, and kept up to date with them, until you type your own; one
+  // already used gets " (1)", " (2)"…)
+  let auto = isNew ? !m.name.trim() || !!m.autoName : !!m.autoName;
+  const details = () => ({ categoryId: cat.value, variant: cat.value === 'end-city' ? (ship.checked ? 'ship' : undefined) : variant.value || undefined, houses: cat.value === 'end-city' && houses.value ? Number(houses.value) : undefined });
+  const others = () => store.markers.filter((o) => o.id !== m.id).map((o) => o.name);
+  const fillName = () => { if (auto) name.value = uniqueName(autoMarkerName(store.category(cat.value)?.name ?? 'Marker', details()), others()); };
+  name.addEventListener('input', () => { auto = !name.value.trim(); if (auto) fillName(); });
+  for (const el of [cat, variant, houses, ship, dim]) el.addEventListener('change', fillName);
+  fillName();
   const notes = h('textarea', { rows: 3, placeholder: 'Notes' }, m.notes);
   const linked = h('input', { type: 'checkbox', checked: m.showLinked });
   const linkedInfo = h('p', { class: 'hint' });
@@ -213,11 +232,11 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
     await store.saveMarker({
       ...m,
       name: name.value.trim(),
-      categoryId: cat.value,
       x: xv, y: yv, z: zv,
       dim: dim.value as Dimension,
       status: status.value as Status,
-      variant: (VARIANTS[cat.value] ?? []).length && variant.value ? variant.value : undefined,
+      ...details(),
+      autoName: auto,
       notes: notes.value,
       showLinked: linked.checked,
     });
@@ -229,6 +248,7 @@ export function markerForm(host: PanelHost, m: Marker, isNew: boolean): HTMLElem
     field('Name', name),
     field('Category', cat),
     variantField,
+    endCityFields,
     h('div', { class: 'row3' }, field('X', x), field('Y', y), field('Z', z)),
     h('div', { class: 'row2' }, field('Dimension', dim), field('Status', status)),
     field('Notes', notes),

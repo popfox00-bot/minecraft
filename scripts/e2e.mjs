@@ -310,6 +310,33 @@ await page.getByLabel('Overworld X, Z').fill('800, -1600');
 const nether = await page.getByLabel('Nether X, Z').inputValue();
 check('Measure → Convert: Overworld ⇄ Nether, and a saved measurement deleted', afterDelete === 0 && nether === '100, -200', `${afterDelete} left · Nether ${nether}`);
 
+// 7g. Structure details: a spawner's type (Blaze first in the Nether), an End City's houses and ship, and names made
+// from them (a second the same gets " (1)")
+await page.locator('.sheet-head button[aria-label="Close"]').click().catch(() => {});
+const fld = (f, label) => f.locator('label.field').filter({ has: page.locator(`span:text-is("${label}")`) }).locator('select, input').first();
+const newSpawner = async () => {
+  await page.getByRole('button', { name: 'Add marker at map centre' }).click();
+  const f = page.locator('.mform');
+  await fld(f, 'Dimension').selectOption('nether'); await fld(f, 'Category').selectOption('spawner');
+  return f;
+};
+let f = await newSpawner();
+const firstType = await fld(f, 'Type').inputValue(); const firstName = await fld(f, 'Name').inputValue();
+await f.getByRole('button', { name: 'Add marker', exact: true }).click(); await page.waitForTimeout(300);
+f = await newSpawner();
+const secondName = await fld(f, 'Name').inputValue();
+await fld(f, 'Type').selectOption('magma-cube');
+const magma = await fld(f, 'Name').inputValue();
+await fld(f, 'Dimension').selectOption('end'); await fld(f, 'Category').selectOption('end-city');
+await fld(f, 'Houses').selectOption('2'); await f.getByLabel('End ship').check();
+const endName = await fld(f, 'Name').inputValue();
+await fld(f, 'Name').fill('My base city'); await fld(f, 'Houses').selectOption('3');
+const typed = await fld(f, 'Name').inputValue();
+await page.locator('.sheet-head button[aria-label="Close"]').click();
+check('Structure details: Blaze first in the Nether, names from the details, a second gets (1), your own name kept',
+  firstType === 'blaze' && firstName === 'Blaze Spawner' && secondName === 'Blaze Spawner (1)' && magma === 'Magma Cube Spawner' && endName === 'End City · 2 Houses · with Ship' && typed === 'My base city',
+  [firstType, firstName, secondName, magma, endName, typed].join(' | '));
+
 await browser.close();
 
 // 8. Cross-device sync: two separate browser profiles, one fake Apps Script backend

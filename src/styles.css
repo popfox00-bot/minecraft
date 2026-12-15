@@ -431,3 +431,5 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .choice-text { display: grid; gap: 2px; }
 .choice-text span { font-size: 12px; font-weight: 400; opacity: .85; }
 .measure-list li { gap: 8px; }
+/* (A field the form hides, the Type for an End City or the Houses for anything else, stays hidden.) */
+.mform [hidden] { display: none !important; }
