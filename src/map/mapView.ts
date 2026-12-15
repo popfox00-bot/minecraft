@@ -17,7 +17,7 @@ import { biomesMatchBedrock } from '../biomes';
 import { GridLayer } from './gridLayer';
 import type { BiomeClient } from '../gen/client';
 import type { Store } from '../store';
-import { STATUS_LABEL, variantLabel, type Marker, type Measure, type MeasurePoint } from '../model';
+import { STATUS_LABEL, markerDetail, type Marker, type Measure, type MeasurePoint } from '../model';
 import { iconSvg } from '../icons';
 import { candidate, coreBox, regionsIn, spawnBox } from '../structures/bedrock';
 import { regionKey, regionTooClose, type EndCityState } from '../structures/endCities';
@@ -182,7 +182,7 @@ export class MapView {
             html:
               `<div class="mk mk-${m.status}" style="--c:${color}">${iconSvg(cat?.icon ?? 'dot', 12)}</div>` +
               // (Hovered: its name, its variant and a clear status tag.)
-              `<div class="mk-label"><span class="mk-name">${esc(m.name)}</span>${variantLabel(m.categoryId, m.variant) ? `<span class="mk-variant">${esc(variantLabel(m.categoryId, m.variant))}</span>` : ''}<span class="st-tag st-${m.status}">${esc(STATUS_LABEL[m.status] ?? m.status)}</span></div>`,
+              `<div class="mk-label"><span class="mk-name">${esc(m.name)}</span>${!m.autoName && markerDetail(m) ? `<span class="mk-variant">${esc(markerDetail(m))}</span>` : ''}<span class="st-tag st-${m.status}">${esc(STATUS_LABEL[m.status] ?? m.status)}</span></div>`,
             iconSize: [36, 36],
             iconAnchor: [18, 18],
           }),

@@ -12,6 +12,7 @@ export const STATUS_LABEL: Record<Status, string> = { planned: 'Planned', fresh:
  */
 export const VARIANTS: Record<string, [string, string][]> = {
   'end-city': [['plain', 'End City'], ['ship', 'End City with ship']],
+  spawner: [['zombie', 'Zombie spawner'], ['skeleton', 'Skeleton spawner'], ['spider', 'Spider spawner'], ['cave-spider', 'Cave spider spawner'], ['silverfish', 'Silverfish spawner'], ['trial', 'Trial spawner'], ['blaze', 'Blaze spawner'], ['magma-cube', 'Magma cube spawner']],
   bastion: [['bridge', 'Bridge'], ['hoglin-stables', 'Hoglin stables'], ['housing', 'Housing units'], ['treasure', 'Treasure room']],
   'nether-fortress': [['plain', 'Nether fortress'], ['blaze', 'With blaze spawner'], ['wart', 'With nether wart']],
   village: [['plains', 'Plains village'], ['desert', 'Desert village'], ['savanna', 'Savanna village'], ['taiga', 'Taiga village'], ['snowy', 'Snowy village'], ['abandoned', 'Abandoned (zombie) village']],
@@ -45,6 +46,43 @@ export const CATEGORY_DIMS: Record<string, Dimension[]> = {
 /** Whether a category belongs in a dimension. */
 export const categoryInDim = (categoryId: string, dim: Dimension) => !CATEGORY_DIMS[categoryId] || CATEGORY_DIMS[categoryId].includes(dim);
 
+/** Variants found only in some dimensions (spawners: the Overworld's mobs, the Nether's blaze and magma cube). */
+export const VARIANT_DIMS: Record<string, Record<string, Dimension[]>> = {
+  spawner: { zombie: ['overworld'], skeleton: ['overworld'], spider: ['overworld'], 'cave-spider': ['overworld'], silverfish: ['overworld'], trial: ['overworld'], blaze: ['nether'], 'magma-cube': ['nether'] },
+};
+/** A category's variants in a dimension. */
+export const variantsIn = (categoryId: string, dim: Dimension) => (VARIANTS[categoryId] ?? []).filter(([v]) => !VARIANT_DIMS[categoryId]?.[v] || VARIANT_DIMS[categoryId][v].includes(dim));
+/** The variant chosen at first (a Nether spawner: blaze, the most common there), or ''. */
+export const defaultVariant = (categoryId: string, dim: Dimension) => (categoryId === 'spawner' && dim === 'nether' ? 'blaze' : '');
+
+/** An End City's houses (towers with rooms), as counted in game. */
+export const HOUSE_COUNTS = [1, 2, 3, 4, 5];
+const housesLabel = (n: number) => `${n >= 5 ? '5+' : n} House${n === 1 ? '' : 's'}`;
+
+/** A marker's details in words: its variant, or for an End City its houses and ship ('' when none). */
+export function markerDetail(m: Pick<Marker, 'categoryId' | 'variant' | 'houses'>): string {
+  if (m.categoryId === 'end-city') return [m.houses ? housesLabel(m.houses) : '', m.variant === 'ship' ? 'with Ship' : ''].filter(Boolean).join(' · ');
+  return variantLabel(m.categoryId, m.variant);
+}
+/**
+ * A name made from what was entered: "Zombie Spawner", "Desert Village", "Bastion · Bridge", "End City · 2 Houses ·
+ * with Ship"; the category's name when nothing more is known.
+ */
+export function autoMarkerName(categoryName: string, m: Pick<Marker, 'categoryId' | 'variant' | 'houses'>): string {
+  const title = (t: string) => t.replace(/\b\p{Ll}/gu, (c) => c.toUpperCase());
+  if (m.categoryId === 'end-city') { const d = markerDetail(m); return d ? `End City · ${d}` : 'End City'; }
+  const v = variantLabel(m.categoryId, m.variant);
+  if (!v) return categoryName;
+  const head = categoryName.toLowerCase().split(/\s+/).filter((w) => w.length > 3);
+  return head.some((w) => v.toLowerCase().includes(w)) ? title(v) : `${categoryName} · ${v}`;
+}
+/** `base`, or "base (1)", "base (2)"… the first not already taken by another marker. */
+export function uniqueName(base: string, taken: Iterable<string>): string {
+  const used = new Set([...taken].map((n) => n.trim().toLowerCase()));
+  if (!used.has(base.toLowerCase())) return base;
+  for (let i = 1; ; i++) if (!used.has(`${base} (${i})`.toLowerCase())) return `${base} (${i})`;
+}
+
 /** A marker's variant shown (or ''). */
 export const variantLabel = (categoryId: string, variant?: string) => (variant && VARIANTS[categoryId]?.find(([v]) => v === variant)?.[1]) || '';
 
@@ -60,6 +98,10 @@ export interface Marker {
   status: Status;
   /** which kind of the structure it is (VARIANTS), if chosen */
   variant?: string;
+  /** an End City's houses, as counted (5: five or more) */
+  houses?: number;
+  /** its name made from its details (it follows them until you type your own) */
+  autoName?: boolean;
   /** ISO timestamp */
   createdAt: string;
   /** Show this marker's linked portal position in the other dimension. */
