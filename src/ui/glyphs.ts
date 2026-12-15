@@ -44,6 +44,8 @@ export function titleGlyph(title: string): string {
   if (title === 'Markers') return 'list';
   if (title === 'Settings') return 'gear';
   if (title === 'Tools') return 'tools';
+  if (title === 'Measure') return 'ruler';
+  if (title === 'Convert') return 'swap';
   if (title === 'Categories') return 'tag';
   if (title === 'New marker') return 'plus';
   if (/^Find biome|^Search/.test(title)) return 'search';

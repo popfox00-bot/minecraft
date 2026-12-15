@@ -423,3 +423,11 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .sheet .tabs button.tab.on { background: var(--accent) !important; color: var(--accent-text) !important; border-color: var(--accent) !important; box-shadow: none; }
 .search-switch { margin-bottom: 12px; }
 .search-switch .tab { flex: 1 1 0; }
+
+/* ---- Measure: two big choices, Measure between two points and Convert ---- */
+.choices { display: grid; gap: 8px; margin-bottom: 14px; }
+.sheet button.choice { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 12px; text-align: left; padding: 10px 14px; min-height: 64px; }
+.choice-ico { display: inline-grid; }
+.choice-text { display: grid; gap: 2px; }
+.choice-text span { font-size: 12px; font-weight: 400; opacity: .85; }
+.measure-list li { gap: 8px; }

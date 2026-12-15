@@ -274,7 +274,7 @@ await page.evaluate(() => worldatlas.store.updateSettings({ structUnverified: fa
 
 // 7e. Slime chunks and the portal planner (Tools)
 await page.evaluate(() => worldatlas.store.updateSettings({ slimeChunks: true }));
-await page.getByRole('button', { name: 'Converter & measure' }).click();
+await page.getByRole('button', { name: 'Tools' }).click();
 const slimeRow = page.locator('.tools .hits .mitem').first();
 await slimeRow.waitFor();
 await slimeRow.click();
@@ -284,12 +284,31 @@ check('Slime chunks: the nearest, and the readout says so there', /slime chunk/.
 await page.evaluate(async () => {
   await worldatlas.store.saveMarker({ id: 'np', name: 'Old Nether portal', categoryId: 'portal', x: 110, y: 64, z: 95, dim: 'nether', notes: '', status: 'built', createdAt: new Date().toISOString(), showLinked: false });
 });
-await page.getByRole('button', { name: 'Converter & measure' }).click();
+await page.getByRole('button', { name: 'Tools' }).click();
 await page.getByLabel('Portal direction').selectOption('overworld');
 await page.getByLabel('Portal X').fill('800'); await page.getByLabel('Portal Y').fill('64'); await page.getByLabel('Portal Z').fill('800');
 const plan = await page.locator('.plan-out').textContent();
 check('Portal planner: Nether spot by floor division, and a nearby portal warned about', /100, 64, 100/.test(plan) && /Old Nether portal/.test(plan), plan.slice(0, 160));
 await page.screenshot({ path: path.join(os.tmpdir(), 'wa-portal.png') });
+
+// 7f. Measure: a menu (Measure between two points, Convert); a measurement saved and deleted, for now only
+await page.locator('.sheet-head button[aria-label="Close"]').click().catch(() => {});
+await page.getByRole('button', { name: 'Measure', exact: true }).click();
+await page.getByRole('button', { name: /^Measure between two points/ }).click();
+await page.locator('#map').click({ position: { x: 300, y: 400 } });
+await page.locator('#map').click({ position: { x: 420, y: 400 } });
+await page.locator('.measure-panel .measure-main').waitFor();
+const measured = await page.locator('.measure-panel .measure-main').textContent();
+await page.getByRole('button', { name: 'Save', exact: true }).click();
+const savedNames = await page.locator('.measure-list .mitem-name').allTextContents();
+const exportedMeasure = await page.evaluate(() => worldatlas.store.exportData().settings.measure ?? null);
+check('Measure: two taps measured, saved for now, never exported', /blocks/.test(measured) && savedNames.length === 1 && /^Measurement 1 · /.test(savedNames[0]) && exportedMeasure === null, `${measured} · ${savedNames.join(', ')}`);
+await page.getByRole('button', { name: 'Delete Measurement 1' }).click();
+const afterDelete = await page.locator('.measure-list .mitem-name').count();
+await page.getByRole('button', { name: /^Convert/ }).click();
+await page.getByLabel('Overworld X, Z').fill('800, -1600');
+const nether = await page.getByLabel('Nether X, Z').inputValue();
+check('Measure → Convert: Overworld ⇄ Nether, and a saved measurement deleted', afterDelete === 0 && nether === '100, -200', `${afterDelete} left · Nether ${nether}`);
 
 await browser.close();
 
