@@ -1,6 +1,9 @@
 // Sheet panels: list, marker form, categories, settings, tools.
 
 import { h, fmtNum } from '../dom';
+import { glyph, headingGlyph } from './glyphs';
+/** A section heading with its glyph. */
+const sec = (text: string) => h('h3', { class: 'sec' }, h('span', { class: 'sec-ico', html: glyph(headingGlyph(text), 15) }), text);
 import {
   distance2D,
   formatXZ,
@@ -419,19 +422,19 @@ export function settingsPanel(host: PanelHost, openCategories: () => void, synce
   };
 
   return h('div', { class: 'settings' },
-    h('h3', {}, 'Sync across devices'),
+    sec('Sync across devices'),
     syncSection(host, syncer),
-    h('h3', {}, 'World'),
+    sec('World'),
     field('Seed', seed), seedErr,
     field('Generator version', ver),
     h('p', { class: 'hint' }, 'Biomes: Java-parity generator (cubiomes). Bedrock and Java share Overworld biome generation since 1.18; the Nether and End maps differ, so they aren\'t shown. Structures are predicted experimentally (the castle button), trusted only as far as they match your finds.'),
-    h('h3', {}, 'Display'),
+    sec('Display'),
     field('Theme', theme),
     h('label', { class: 'check' }, chunk, h('span', {}, 'Chunk grid (16 blocks, when zoomed in)')),
     h('label', { class: 'check' }, region, h('span', {}, 'Region grid (512 blocks)')),
     h('label', { class: 'check' }, slime, h('span', {}, 'Slime chunks (Overworld, green; Bedrock\'s formula)')),
     h('button', { onclick: openCategories }, 'Edit categories…'),
-    h('h3', {}, 'Data'),
+    sec('Data'),
     h('div', { class: 'actions' },
       h('button', { onclick: exportJson }, 'Export JSON'),
       h('button', { onclick: () => fileIn.click() }, 'Import JSON'),
@@ -462,12 +465,12 @@ export function toolsPanel(host: PanelHost): HTMLElement {
   const m = store.settings.measure;
   const mInfo = m ? formatMeasure(m) : null;
   return h('div', { class: 'tools' },
-    h('h3', {}, 'Overworld ⇄ Nether (1:8)'),
+    sec('Overworld ⇄ Nether (1:8)'),
     h('div', { class: 'row2' }, field('Overworld', ow), field('Nether', ne)),
     h('p', { class: 'hint' }, 'Overworld → Nether uses floor division (−2808 → −351).'),
     portalPlanner(host),
     slimeSection(host),
-    h('h3', {}, 'Measure'),
+    sec('Measure'),
     mInfo
       ? h('div', { class: 'measure-box' },
           h('div', { class: 'measure-main' }, mInfo.main),
@@ -528,7 +531,7 @@ function portalPlanner(host: PanelHost): HTMLElement {
   dir.addEventListener('change', () => { planState.from = dir.value as 'overworld' | 'nether'; draw(); });
   draw();
   return h('div', { class: 'planner' },
-    h('h3', {}, 'Portal planner'),
+    sec('Portal planner'),
     field('Direction', dir),
     h('div', { class: 'row3' }, num('X', 'x', 'X'), num('Y', 'y', 'any'), num('Z', 'z', 'Z')),
     h('div', { class: 'actions' }, h('button', { class: 'small', onclick: () => {
@@ -555,7 +558,7 @@ function slimeSection(host: PanelHost): HTMLElement {
         h('span', { class: 'mitem-sub' }, `blocks ${sc.cx * 16}…${sc.cx * 16 + 15}, ${sc.cz * 16}…${sc.cz * 16 + 15} · ${fmtNum(sc.dist, 0)} blocks`)))));
   const ch = { x: Math.floor(c.x / 16), z: Math.floor(c.z / 16) };
   return h('div', {},
-    h('h3', {}, 'Slime chunks'),
+    sec('Slime chunks'),
     h('label', { class: 'check' }, cb, h('span', {}, 'Show slime chunks on the Overworld map (green)')),
     ow ? h('p', { class: 'hint' }, `The map centre is ${isSlimeChunk(ch.x, ch.z) ? '' : 'not '}in a slime chunk (chunk ${ch.x}, ${ch.z}). Nearest:`) : h('p', { class: 'hint' }, 'Slime chunks are in the Overworld: switch to it for the nearest.'),
     ow ? list : null,

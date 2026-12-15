@@ -4,6 +4,9 @@
 // to look.
 
 import { h, fmtNum } from '../dom';
+import { glyph, headingGlyph, KIND_GLYPH } from './glyphs';
+/** A section heading with its glyph. */
+const sec = (text: string) => h('h3', { class: 'sec' }, h('span', { class: 'sec-ico', html: glyph(headingGlyph(text), 15) }), text);
 import { netherToOverworld } from '../coords';
 import type { Assessment } from '../structures/bedrock';
 import { KINDS, KINDS_BY_DIM, TYPE_LABEL, structureFinds, suggestions, type EndCityState, type StructMiss, type StructureKind, type Suggestion } from '../structures/endCities';
@@ -68,7 +71,7 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
       KINDS_BY_DIM[d].map((k) => h('button', {
         role: 'tab', class: 'tab' + (k.id === kind.id ? ' on' : ''), 'aria-selected': String(k.id === kind.id),
         onclick: () => k.id !== kind.id && host.switchKind(k),
-      }, k.tab)))));
+      }, h('span', { class: 'tab-ico', html: glyph(KIND_GLYPH[k.id] ?? 'bastion', 16) }), k.tab)))));
 
   // ---- status card ----
   const card = h('div', { class: 'struct-card' + (a.confidence === 'mismatch' || !a.gridOk ? ' warn' : '') });
@@ -166,18 +169,18 @@ export function structuresPanel(host: StructuresHost): HTMLElement {
       h('span', { class: 'swatch', style: 'background:var(--bastion)' }), 'Bastion ',
       h('span', { class: 'swatch', style: 'background:var(--fortress)' }), 'Fortress'),
     hereBox(host, kind, o),
-    h('h3', {}, `Nearest to ${o.label}`),
+    sec(`Nearest to ${o.label}`),
     list,
     missedBox(host, kind, o),
     isNether
       ? h('p', { class: 'hint' }, 'A pin is where the structure starts; bastions and fortresses spread 50–100+ blocks from it.')
       : kind.id === 'end' ? h('p', { class: 'hint' }, 'A pin is where a city could start; whether there\'s an island under it isn\'t known here (the End terrain doesn\'t match Bedrock).')
       : h('p', { class: 'hint' }, `A pin is where a ${kind.noun} would start, if the grid is right and the region gets one; pins only show where the biome allows it.`),
-    h('h3', {}, 'How to make it smarter'),
+    sec('How to make it smarter'),
     h('p', { class: 'hint' },
       `Add each one you find with category ${categoryNames(kind, store)}, status Found, in the ${DIM_LABEL[kind.dim]}, ${kind.markHint} (within ${cfg.tolerance} blocks). ` +
       'More matching finds raise the confidence; any miss hides the exact pins.'),
-    h('h3', {}, `Map layers (${DIM_LABEL[kind.dim]} tab)`),
+    sec(`Map layers (${DIM_LABEL[kind.dim]} tab)`),
     toggle('Search boxes (grid regions)', 'structBoxes'),
     toggle(isNether ? 'Predicted bastions & fortresses' : kind.id === 'end' ? 'Predicted cities' : `Predicted ${kind.tab.toLowerCase()}`, 'structPins'),
     toggle('Show unverified predictions', 'structUnverified'),
@@ -191,7 +194,7 @@ function hereBox(host: StructuresHost, kind: StructureKind, o: { x: number; z: n
   const set = () => { const xv = Number(x.value); const zv = Number(z.value); if (x.value.trim() === '' || z.value.trim() === '' || !Number.isFinite(xv) || !Number.isFinite(zv)) return; host.setHere({ x: Math.round(xv), z: Math.round(zv) }); };
   for (const i of [x, z]) i.addEventListener('keydown', (e) => { if ((e as KeyboardEvent).key === 'Enter') set(); });
   return h('div', { class: 'struct-here' },
-    h('h3', {}, `Current location (${DIM_LABEL[kind.dim]})`),
+    sec(`Current location (${DIM_LABEL[kind.dim]})`),
     h('p', { class: 'hint' }, o.here ? 'The list below is sorted by nearest to here.' : 'Pick it on the map (tap, then confirm) or type your coordinates (F3 or Show Coordinates) to sort the list by nearest to you; until then it uses the map centre.'),
     h('div', { class: 'struct-here-row' }, x, z,
       h('button', { class: 'small primary', title: 'Tap the map where you are, then confirm', onclick: () => host.pickHere() }, '📍 Pick on map'),
