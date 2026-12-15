@@ -359,3 +359,37 @@ button.small.ghost { background: transparent; border: 1px solid var(--line); }
 .struct-hits li { border-bottom: 1px solid var(--ui-rim); }
 .banner { color: var(--text); border: 1.5px solid var(--ui-rim); box-shadow: 0 6px 16px rgba(0, 0, 0, .3); }
 .banner button.primary { background: var(--accent); color: var(--accent-text); }
+
+/* ---- narrow and split-screen windows ----
+   Beside the game on the same screen the window is often narrow and tall. Below 1100px the side panel takes at
+   most 42% of the width (300px at least), so the map stays beside it; below 760px the panel is a sheet from the
+   bottom, half the height at first (⤢ taller, ⤡ back). In both, a tap on the map or Esc closes it, and the readout,
+   zoom and legend move up above the sheet so they stay in sight. */
+.sheet-head-acts { display: flex; gap: 2px; align-items: center; }
+.sheet-size { display: none !important; font-size: 18px; }
+@media (min-width: 760px) and (max-width: 1099px) {
+  .sheet { width: max(300px, 42vw); }
+  .sheet-open .topbar { right: max(300px, 42vw); }
+  .sheet-open .leaflet-right { right: max(300px, 42vw); }
+  .sheet-open .legend { right: calc(max(300px, 42vw) + 60px); }
+}
+@media (max-width: 759px) {
+  .sheet-size { display: inline-grid !important; }
+  .sheet { max-height: none; height: 50vh; height: 50dvh; transition: transform .18s ease-out, height .18s ease-out; }
+  .sheet.tall { height: calc(100vh - var(--top-h, 120px)); height: calc(100dvh - var(--top-h, 120px)); }
+  /* (Tall: the map's own controls would crowd the bar above it; they come back when it's shorter or closed.) */
+  .sheet-tall .leaflet-bottom, .sheet-tall .readout { display: none; }
+  .sheet-open .readout { bottom: calc(var(--sheet-h, 0px) + 8px) !important; }
+  .sheet-open .leaflet-bottom { bottom: var(--sheet-h, 0px); }
+  .sheet-open .legend { display: none; }
+}
+
+/* ---- the dimension tabs, each in its own colour whichever dimension is shown ---- */
+:root { --dim-ow: #2f8a4c; --dim-ne: #b3402f; --dim-en: #7a4fb0; }
+:root[data-theme='dark'] { --dim-ow: #6cc58a; --dim-ne: #e47b6a; --dim-en: #b996e6; }
+.tab-overworld { --tab-c: var(--dim-ow); }
+.tab-nether { --tab-c: var(--dim-ne); }
+.tab-end { --tab-c: var(--dim-en); }
+.tabs .tab { color: var(--tab-c); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.tabs .tab::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--tab-c); flex: none; }
+.tabs .tab.on { color: var(--tab-c); background: color-mix(in srgb, var(--tab-c) 16%, transparent); box-shadow: inset 0 -3px 0 var(--tab-c); }
