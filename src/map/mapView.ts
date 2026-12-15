@@ -1,5 +1,6 @@
 // The Leaflet map: layers, markers, linked portals, measure line, readout.
 
+import { measures } from '../measures';
 import L from 'leaflet';
 import {
   blockCenterLatLng,
@@ -252,7 +253,7 @@ export class MapView {
         this.measureLayer,
       );
     if (this.pendingA) dot(this.pendingA);
-    const m = this.store.settings.measure;
+    const m = measures.current();
     if (!m || m.dim !== this.dim) return;
     const a = blockCenterLatLng(m.a.x, m.a.z);
     const b = blockCenterLatLng(m.b.x, m.b.z);

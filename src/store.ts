@@ -14,6 +14,7 @@ import {
 import { normalizeSeed } from './seed';
 import { ICON_NAMES, type IconName } from './icons';
 import { DIMENSIONS } from './coords';
+import { measures } from './measures';
 import { waCanon, waEmptyDoc, type SyncDoc } from './sync/merge.js';
 
 export type ChangeKind = 'markers' | 'categories' | 'settings';
@@ -62,7 +63,9 @@ export class Store {
       // First run: seed defaults + test markers + measure line.
       this.categories = defaultCategories();
       this.markers = seedMarkers();
-      this.settings = { ...DEFAULT_SETTINGS, measure: seedMeasure() };
+      // (The first run's measure line is for this visit only: measurements aren't kept with the world.)
+      this.settings = { ...DEFAULT_SETTINGS, measure: null };
+      measures.setCurrent(seedMeasure());
       await db.replaceAll({ categories: this.categories, markers: this.markers });
       await db.put('kv', this.settings, 'settings');
       await db.put('kv', this.tombstones, 'tombstones');
@@ -73,6 +76,8 @@ export class Store {
     this.categories = await db.getAll<Category>('categories');
     const s = await db.get<Partial<Settings>>('kv', 'settings');
     this.settings = { ...DEFAULT_SETTINGS, ...(s ?? {}) };
+    // (A measurement kept with the world by an earlier version: shown for this visit, and no longer kept.)
+    if (this.settings.measure) { if (!measures.current()) measures.setCurrent(this.settings.measure); this.settings = { ...this.settings, measure: null }; await db.put('kv', this.settings, 'settings'); }
     this.tombstones = (await db.get<Tombstones>('kv', 'tombstones')) ?? { markers: {}, categories: {} };
     await this.migrateSeedIds();
     await this.addNewDefaultCategories();
@@ -241,12 +246,12 @@ export class Store {
   // ---- backup ---------------------------------------------------------------
 
   exportData(): ExportFile {
-    const { seed, mc, theme, chunkGrid, regionGrid, referenceId, measure } = this.settings;
+    const { seed, mc, theme, chunkGrid, regionGrid, referenceId } = this.settings;
     return {
       format: 'worldatlas',
       version: 1,
       exportedAt: new Date().toISOString(),
-      settings: { seed, mc, theme, chunkGrid, regionGrid, referenceId, measure },
+      settings: { seed, mc, theme, chunkGrid, regionGrid, referenceId, measure: null }, // (measurements are never exported: measures.ts)
       categories: structuredClone(this.sortedCategories().map(withoutStamp)),
       markers: structuredClone(
         [...this.markers].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id)).map(withoutStamp),
@@ -314,7 +319,7 @@ export function validateExport(raw: unknown): ExportFile {
     if (!DIMENSIONS.includes(m.dim)) fail(`marker ${i}: dimension`);
   });
   const settings: Partial<Settings> & { seed: string; mc: number } = { seed, mc: isNum(f.settings.mc) ? f.settings.mc : 0 };
-  for (const k of ['theme', 'chunkGrid', 'regionGrid', 'referenceId', 'measure'] as const) {
+  for (const k of ['theme', 'chunkGrid', 'regionGrid', 'referenceId'] as const) {
     if (k in f.settings) (settings as Record<string, unknown>)[k] = f.settings[k];
   }
   return { ...f, settings };

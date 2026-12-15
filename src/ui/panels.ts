@@ -16,7 +16,8 @@ import {
   type Dimension,
 } from '../coords';
 import { ICON_NAMES, iconSvg, type IconName } from '../icons';
-import { categoryInDim, newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Status } from '../model';
+import { categoryInDim, newId, slug, STATUSES, STATUS_LABEL, VARIANTS, VERSIONS, variantLabel, type Category, type Marker, type Measure, type Status } from '../model';
+import { measures } from '../measures';
 import { normalizeSeed } from '../seed';
 import type { Store } from '../store';
 import { formatMeasure } from '../map/mapView';
@@ -35,6 +36,10 @@ export interface PanelHost {
   clearTileCache(): Promise<void>;
   toast(msg: string): void;
   startMeasure(): void;
+  /** the Measure menu, Convert, a saved measurement shown on the map */
+  openMeasure(): void;
+  openConvert(): void;
+  showMeasure(m: Measure): void;
   /** go to a spot (switching dimension), with it pinned */
   goTo(dim: Dimension, x: number, z: number): void;
 }
@@ -446,7 +451,13 @@ export function settingsPanel(host: PanelHost, openCategories: () => void, synce
 
 // ---- tools: converter + measure -------------------------------------------------------
 
+/** Tools: the portal planner and slime chunks (the converter is in Measure → Convert). */
 export function toolsPanel(host: PanelHost): HTMLElement {
+  return h('div', { class: 'tools' }, portalPlanner(host), slimeSection(host));
+}
+
+/** Measure → Convert: a position in the Overworld and the Nether (1:8), either way. */
+export function convertPanel(host: PanelHost): HTMLElement {
   const { store } = host;
   const ow = h('input', { placeholder: 'X, Z', inputMode: 'text', 'aria-label': 'Overworld X, Z' });
   const ne = h('input', { placeholder: 'X, Z', inputMode: 'text', 'aria-label': 'Nether X, Z' });
@@ -461,26 +472,49 @@ export function toolsPanel(host: PanelHost): HTMLElement {
   const c = host.center();
   if (store.settings.dim === 'overworld') { ow.value = `${c.x}, ${c.z}`; ow.dispatchEvent(new Event('input')); }
   else { ne.value = `${c.x}, ${c.z}`; ne.dispatchEvent(new Event('input')); }
-
-  const m = store.settings.measure;
-  const mInfo = m ? formatMeasure(m) : null;
   return h('div', { class: 'tools' },
     sec('Overworld ⇄ Nether (1:8)'),
+    h('p', { class: 'hint' }, 'Type a position in either box (X, Z); the other fills in. It starts at the map centre.'),
     h('div', { class: 'row2' }, field('Overworld', ow), field('Nether', ne)),
     h('p', { class: 'hint' }, 'Overworld → Nether uses floor division (−2808 → −351).'),
-    portalPlanner(host),
-    slimeSection(host),
-    sec('Measure'),
-    mInfo
+    h('div', { class: 'actions' }, h('button', { onclick: () => host.openMeasure() }, '‹ Measure')));
+}
+
+/**
+ * Measure: measure between two points or Convert; the measurement on the map (Save, Delete) and the ones saved,
+ * for now only (this tab, 3 hours at most: measures.ts).
+ */
+export function measurePanel(host: PanelHost): HTMLElement {
+  const m = measures.current();
+  const info = m ? formatMeasure(m) : null;
+  const saved = measures.saved();
+  const where = (x: Measure) => `${dimLabel(x.dim)}: ${formatXZ(x.a.x, x.a.z)} → ${formatXZ(x.b.x, x.b.z)}`;
+  const choice = (g: string, label: string, sub: string, onclick: () => void, primary = false) =>
+    h('button', { class: 'choice' + (primary ? ' primary' : ''), onclick },
+      h('span', { class: 'choice-ico', html: glyph(g, 22) }), h('span', { class: 'choice-text' }, h('strong', {}, label), h('span', {}, sub)));
+  return h('div', { class: 'tools measure-panel' },
+    h('div', { class: 'choices' },
+      choice('ruler', 'Measure between two points', 'Tap two spots on the map (a marker uses its Y)', () => host.startMeasure(), true),
+      choice('swap', 'Convert', 'A position in the Overworld ⇄ the Nether (1:8)', () => host.openConvert())),
+    sec('This measurement'),
+    info
       ? h('div', { class: 'measure-box' },
-          h('div', { class: 'measure-main' }, mInfo.main),
-          h('div', { class: 'hint' }, mInfo.detail),
-          h('div', { class: 'hint' }, `${dimLabel(m!.dim)}: ${formatXZ(m!.a.x, m!.a.z)} → ${formatXZ(m!.b.x, m!.b.z)}`))
-      : h('p', { class: 'hint' }, 'No measurement yet.'),
-    h('div', { class: 'actions' },
-      h('button', { class: 'primary', onclick: () => host.startMeasure() }, 'New measurement'),
-      m && h('button', { onclick: async () => { await store.updateSettings({ measure: null }); host.close(); } }, 'Clear')),
-  );
+          h('div', { class: 'measure-main' }, info.main),
+          h('div', { class: 'hint' }, info.detail),
+          h('div', { class: 'hint' }, where(m!)))
+      : h('p', { class: 'hint' }, 'None on the map.'),
+    m && h('div', { class: 'actions' },
+      h('button', { class: 'primary', onclick: () => { const s = measures.save(m); host.toast(`Saved as ${s.name}`); host.openMeasure(); } }, 'Save'),
+      h('button', { class: 'danger', onclick: () => { measures.setCurrent(null); host.openMeasure(); } }, 'Delete')),
+    sec(`Saved measurements (${saved.length})`),
+    saved.length
+      ? h('ul', { class: 'hits measure-list' }, saved.map((s) => h('li', {},
+          h('button', { class: 'mitem', onclick: () => host.showMeasure(s.m) },
+            h('span', { class: 'mitem-main' }, h('span', { class: 'mitem-name' }, `${s.name} · ${formatMeasure(s.m).main}`), h('span', { class: 'mitem-sub' }, where(s.m)))),
+          h('button', { class: 'small danger', 'aria-label': `Delete ${s.name}`, onclick: () => { measures.remove(s.id); host.openMeasure(); } }, 'Delete'))))
+      : h('p', { class: 'hint' }, 'None saved yet: Save keeps the one on the map here.'),
+    saved.length > 1 && h('div', { class: 'actions' }, h('button', { class: 'small danger', onclick: () => { measures.clear(); host.openMeasure(); } }, 'Delete all')),
+    h('p', { class: 'hint' }, 'For now only: kept in this browser tab for 3 hours at most, never synced, exported or backed up (not to Saved Files either).'));
 }
 
 // ---- portal planner ---------------------------------------------------------------

@@ -3,6 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { IDBFactory } from 'fake-indexeddb';
 import { Store, validateExport } from '../src/store';
 import { _resetDbForTests } from '../src/db';
+import { measures } from '../src/measures';
 
 beforeEach(() => {
   globalThis.indexedDB = new IDBFactory();
@@ -15,7 +16,10 @@ describe('store', () => {
     await s.load();
     expect(s.markers.map((m) => m.name).sort()).toEqual(['Dungeon A', 'Dungeon B']);
     expect(s.categories).toHaveLength(22);
-    expect(s.settings.measure).not.toBeNull();
+    // (The first run's measure line is for this visit only: not in the world's settings, never exported.)
+    expect(s.settings.measure).toBeNull();
+    expect(measures.current()).not.toBeNull();
+    expect(s.exportData().settings.measure).toBeNull();
     _resetDbForTests();
     const again = new Store();
     await again.load();

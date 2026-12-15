@@ -22,6 +22,8 @@ import {
   markerForm,
   settingsPanel,
   toolsPanel,
+  measurePanel,
+  convertPanel,
   syncStatusText,
   biomeSearchPanel,
   matchBiome,
@@ -29,6 +31,7 @@ import {
   type PanelHost,
 } from './ui/panels';
 import { glyph, titleGlyph } from './ui/glyphs';
+import { measures } from './measures';
 
 const ICON = {
   list: '<svg viewBox="0 0 16 16" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>',
@@ -67,7 +70,8 @@ async function main() {
   const gotoForm = h('form', { class: 'goto', onsubmit: (e: Event) => { e.preventDefault(); doGoto(goto.value); goto.blur(); } }, goto, suggest);
   const iconBtn = (label: string, svg: string, onclick: () => void, id?: string) =>
     h('button', { class: 'icon', title: label, 'aria-label': label, html: svg, onclick, id });
-  const measureBtn = iconBtn('Measure', ICON.ruler, () => toggleMeasure());
+  // (Measure: a menu of Measure between two points or Convert; while measuring, it cancels.)
+  const measureBtn = iconBtn('Measure', ICON.ruler, () => (view.measuring ? toggleMeasure(false) : openMeasure()));
   const topbar = h('header', { class: 'topbar' },
     iconBtn('Markers', ICON.list, () => openList()),
     dimTabs,
@@ -76,7 +80,7 @@ async function main() {
       iconBtn('Search', ICON.find, () => openSearch()),
       iconBtn('Add marker at map centre', ICON.plus, () => addAt(view.centerBlock())),
       measureBtn,
-      iconBtn('Converter & measure', ICON.swap, () => openTools()),
+      h('button', { class: 'icon', title: 'Tools', 'aria-label': 'Tools', html: glyph('tools', 18), onclick: () => openTools() }),
       iconBtn('Settings', ICON.gear, () => openSettings())),
   );
   const readout = h('div', { class: 'readout', 'aria-live': 'polite' });
@@ -123,7 +127,7 @@ async function main() {
       if (current && compact()) { closeSheet(); return; }
       pinned = p; view.showPick(p); view.select(null); updateReadout(); },
     onMarker: (m) => { pinned = null; view.showPick(null); view.select(m.id); openMarker(m, false); },
-    onMeasure: async (m) => { await store.updateSettings({ measure: m }); toggleMeasure(false); openTools(); },
+    onMeasure: (m) => { measures.setCurrent(m); toggleMeasure(false); openMeasure(); },
     onCursor: (p) => { cursor = p; updateReadout(); },
   });
 
@@ -278,7 +282,15 @@ async function main() {
     center: () => view.centerBlock(),
     clearTileCache: async () => { await clearTileCache(); view.biome.redraw(); },
     toast,
-    startMeasure: () => { closeSheet(); toggleMeasure(true); },
+    // (Measuring: the map needs the taps, so a panel covering it gets out of the way.)
+    startMeasure: () => { if (compact()) closeSheet(); toggleMeasure(true); },
+    openMeasure: () => openMeasure(),
+    openConvert: () => openSheet('Convert', convertPanel(host)),
+    showMeasure: async (m) => {
+      measures.setCurrent(m);
+      if (store.settings.dim !== m.dim) await switchDim(m.dim, true);
+      view.fitPoints([{ x: m.a.x, z: m.a.z }, { x: m.b.x, z: m.b.z }], [0, topbar.offsetHeight], matchMedia('(max-width: 759px)').matches ? [0, sheet.offsetHeight] : [sheet.offsetWidth, 0]);
+    },
     goTo: async (d, x, z) => {
       if (store.settings.dim !== d) await switchDim(d, true);
       biomeHost.flyTo(x, z);
@@ -287,6 +299,9 @@ async function main() {
   const openList = () => openSheet('Markers', listPanel(host));
   const openSettings = () => openSheet('Settings', settingsPanel(host, () => openSheet('Categories', categoriesPanel(host)), syncer));
   const openTools = () => openSheet('Tools', toolsPanel(host));
+  const openMeasure = () => openSheet('Measure', measurePanel(host));
+  // (The measurement on the map follows the Measure panel: saved, deleted, shown.)
+  measures.onChange(() => view.renderMeasure());
   const biomeHost: BiomeSearchHost = {
     biomeNames: client.names,
     origins: () => {
